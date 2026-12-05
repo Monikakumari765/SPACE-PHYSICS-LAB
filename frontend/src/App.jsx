@@ -9,6 +9,71 @@ import "./App.css";
 const API = "http://localhost:8000/api";
 const API_HEALTH_URL = "http://localhost:8000/openapi.json";
 const PLASMA_PARTICLE_COLORS = ["#a855f7", "#38bdf8", "#a855f7", "#38bdf8", "#a855f7"];
+let speechRequestId = 0;
+
+function selectAssistantVoice(voices) {
+  const englishVoices = voices.filter((voice) => /^en([_-]|$)/i.test(voice.lang));
+  const preferredNames = [
+    "samantha",
+    "victoria",
+    "karen",
+    "moira",
+    "google uk english female",
+    "female",
+  ];
+  for (const preferredName of preferredNames) {
+    const preferredVoice = englishVoices.find((voice) =>
+      voice.name.toLowerCase().includes(preferredName),
+    );
+    if (preferredVoice) return preferredVoice;
+  }
+  return englishVoices.find((voice) => /female|woman/i.test(voice.name))
+    ?? englishVoices.find((voice) => voice.default)
+    ?? englishVoices[0]
+    ?? null;
+}
+
+function speakText(text) {
+  if (typeof window === "undefined" || !window.speechSynthesis || !text) return;
+  const synthesis = window.speechSynthesis;
+  synthesis.cancel();
+  const requestId = ++speechRequestId;
+  const spokenText = text
+    .replace(/\\(?:mathrm|text|mathbf|mathcal)\{([^}]*)\}/g, "$1")
+    .replace(/\\([a-zA-Z]+)/g, "$1")
+    .replace(/[\\*_#`{}]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const utterance = new SpeechSynthesisUtterance(spokenText);
+  utterance.pitch = 1.08;
+  utterance.rate = 1.0;
+
+  const chooseAndSpeak = () => {
+    const voice = selectAssistantVoice(synthesis.getVoices());
+    if (voice) utterance.voice = voice;
+    synthesis.speak(utterance);
+  };
+
+  if (synthesis.getVoices().length > 0) {
+    chooseAndSpeak();
+  } else {
+    const onVoicesChanged = () => {
+      if (requestId !== speechRequestId) {
+        synthesis.removeEventListener("voiceschanged", onVoicesChanged);
+        return;
+      }
+      if (synthesis.getVoices().length === 0) return;
+      synthesis.removeEventListener("voiceschanged", onVoicesChanged);
+      chooseAndSpeak();
+    };
+    synthesis.addEventListener("voiceschanged", onVoicesChanged);
+  }
+}
+
+function stopSpeaking() {
+  speechRequestId += 1;
+  window.speechSynthesis?.cancel();
+}
 
 function getApiErrorMessage(context, error) {
   if (axios.isAxiosError(error) && !error.response) {
@@ -113,10 +178,15 @@ function AICoPilot({ page, telemetry }) {
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
+  const [voiceOutput, setVoiceOutput] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [speechError, setSpeechError] = useState("");
   const [messages, setMessages] = useState([
     { role: "assistant", text: "Hi, I’m your Physics Co-Pilot. Ask me about the live simulation or try one of the prompts below." },
   ]);
   const endOfMessages = useRef(null);
+  const voiceOutputRef = useRef(voiceOutput);
+  const recognitionRef = useRef(null);
   const suggestions = [
     "Explain what I am seeing right now",
     "Which slider changes this the most?",
@@ -126,6 +196,19 @@ function AICoPilot({ page, telemetry }) {
   useEffect(() => {
     if (open) endOfMessages.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading, open]);
+
+  useEffect(() => {
+    voiceOutputRef.current = voiceOutput;
+    if (!voiceOutput) stopSpeaking();
+  }, [voiceOutput]);
+
+  useEffect(() => () => {
+    if (recognitionRef.current) {
+      recognitionRef.current.onend = null;
+      recognitionRef.current.stop();
+    }
+    stopSpeaking();
+  }, []);
 
   const sendQuestion = async (suggestedQuestion = question) => {
     const text = suggestedQuestion.trim();
@@ -139,17 +222,61 @@ function AICoPilot({ page, telemetry }) {
         page,
         telemetry,
       });
+      const answer = response.data.answer;
       setMessages((current) => [
         ...current,
-        { role: "assistant", text: response.data.answer, mode: response.data.mode },
+        { role: "assistant", text: answer, mode: response.data.mode },
       ]);
+      if (voiceOutputRef.current) speakText(answer);
     } catch {
+      const fallbackText = "I can’t reach the lab server right now. Check that the Python backend is running, then try again.";
       setMessages((current) => [
         ...current,
-        { role: "assistant", text: "I can’t reach the lab server right now. Check that the Python backend is running, then try again.", mode: "fallback" },
+        { role: "assistant", text: fallbackText, mode: "fallback" },
       ]);
+      if (voiceOutputRef.current) speakText(fallbackText);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const startVoiceCapture = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+      setSpeechError("Speech recognition is not available in this browser.");
+      return;
+    }
+    setSpeechError("");
+    const recognition = new Recognition();
+    recognition.lang = "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = () => setListening(true);
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) void sendQuestion(transcript);
+    };
+    recognition.onerror = (event) => {
+      setSpeechError(event.error === "not-allowed"
+        ? "Microphone access was blocked. Allow it in your browser settings to use push-to-talk."
+        : "I couldn’t hear that clearly. Please try again.");
+    };
+    recognition.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+    };
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch {
+      setSpeechError("The microphone could not start. Please try again.");
+      setListening(false);
+      recognitionRef.current = null;
     }
   };
 
@@ -158,9 +285,23 @@ function AICoPilot({ page, telemetry }) {
       {open && (
         <section className="ai-copilot-drawer hud-panel" role="dialog" aria-label="AI Physics Co-Pilot chat">
           <header className="ai-copilot-header">
-            <div className="ai-copilot-avatar" aria-hidden="true">✦</div>
-            <div><strong>AI Physics Co-Pilot</strong><span>{page} · live context connected</span></div>
-            <button type="button" className="ai-copilot-close" onClick={() => setOpen(false)} aria-label="Close chat">×</button>
+            <div className="ai-copilot-title-row">
+              <div className="ai-copilot-avatar" aria-hidden="true">✦</div>
+              <div className="ai-copilot-heading"><strong>AI Physics Co-Pilot</strong><span>{page} · live context connected</span></div>
+              <button type="button" className="ai-copilot-close" onClick={() => setOpen(false)} aria-label="Close chat">×</button>
+            </div>
+            <div className="ai-copilot-voice-controls">
+              <button type="button" className={`ai-voice-control mic${listening ? " listening" : ""}`} onClick={startVoiceCapture} aria-pressed={listening}>
+                {listening ? "🎤 Listening…" : "🎤 Mic"}
+              </button>
+              <button type="button" className={`ai-voice-control${voiceOutput ? " enabled" : ""}`} onClick={() => setVoiceOutput((current) => !current)} aria-pressed={voiceOutput}>
+                🔊 Voice Output: {voiceOutput ? "ON" : "OFF"}
+              </button>
+              <button type="button" className="ai-voice-control stop" onClick={stopSpeaking}>
+                ⏹ Stop Speaking
+              </button>
+            </div>
+            {speechError && <p className="ai-speech-error" role="status">{speechError}</p>}
           </header>
           <div className="ai-copilot-suggestions" aria-label="Suggested questions">
             {suggestions.map((suggestion) => (
