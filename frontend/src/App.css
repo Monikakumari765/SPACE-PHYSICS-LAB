@@ -152,6 +152,252 @@
   box-shadow: 0 0 18px rgba(244, 63, 94, 0.32), inset 0 0 14px rgba(244, 63, 94, 0.1);
 }
 
+/* Friendly explanations and the in-app field guide */
+.what-am-i-looking-at {
+  grid-area: intro;
+  grid-column: 1 / -1;
+  padding: 15px 19px 16px;
+  border-color: rgba(56, 189, 248, 0.2) !important;
+  background: linear-gradient(110deg, rgba(9, 20, 38, 0.9), rgba(9, 14, 28, 0.76)) !important;
+}
+
+.what-am-i-looking-at h2 {
+  margin: 3px 0 5px;
+  color: #e0f2fe;
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+}
+
+.what-am-i-looking-at p {
+  max-width: 1000px;
+  margin: 0;
+  color: #b6c5d8;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.education-kicker {
+  color: #38bdf8;
+  font: 600 0.62rem var(--space-mono, monospace);
+  letter-spacing: 0.13em;
+}
+
+.satellite-page {
+  grid-template-areas: "intro intro intro" "controls stage telemetry" ". ground ground";
+}
+
+.blackhole-page {
+  grid-template-areas:
+    "intro intro intro"
+    "title title title"
+    "controls stage drawer"
+    "notice stage drawer"
+    "legend stage drawer";
+}
+
+.three-body-page {
+  grid-template-areas:
+    "intro intro intro"
+    "title title title"
+    "mass stage drawer"
+    "preset stage drawer"
+    "fine stage drawer"
+    "actions stage drawer"
+    "notice stage drawer"
+    "legend stage drawer";
+}
+
+.plasma-page {
+  grid-template-areas: "intro intro intro" "controls stage drawer";
+}
+
+.quick-guide-trigger {
+  padding: 8px 13px;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 999px;
+  color: #b9eaff;
+  background: rgba(56, 189, 248, 0.08);
+  font: 600 0.78rem 'Space Grotesk', sans-serif;
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.quick-guide-trigger:hover {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(56, 189, 248, 0.16);
+  box-shadow: 0 0 15px rgba(56, 189, 248, 0.14);
+}
+
+.guide-backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(1, 4, 12, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.quick-guide {
+  width: min(760px, 100%);
+  max-height: min(88vh, 900px);
+  overflow: auto;
+  padding: clamp(20px, 4vw, 34px);
+  border-color: rgba(56, 189, 248, 0.36) !important;
+  background: rgba(7, 13, 27, 0.96) !important;
+  box-shadow: 0 30px 100px rgba(0, 0, 0, 0.7), 0 0 40px rgba(56, 189, 248, 0.1);
+}
+
+.quick-guide h2 { margin: 5px 0 2px; color: #f0f9ff; font-size: clamp(1.5rem, 4vw, 2rem); }
+.quick-guide .guide-lede { margin: 0 0 20px; color: #9fb0c6; }
+.quick-guide h3 { margin: 0 0 5px; color: #bae6fd; font-size: 0.88rem; }
+.quick-guide p, .quick-guide li { color: #b6c5d8; font-size: 0.82rem; line-height: 1.55; }
+.quick-guide p { margin: 0; }
+
+.guide-close {
+  position: absolute;
+  top: 14px;
+  right: 15px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 50%;
+  color: #dbeafe;
+  background: rgba(15, 23, 42, 0.9);
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.guide-simulations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.guide-simulations article, .guide-system-note, .guide-experiments {
+  padding: 13px 14px;
+  border: 1px solid rgba(56, 189, 248, 0.15);
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.55);
+}
+.guide-system-note, .guide-experiments { margin-top: 10px; }
+.guide-experiments ol { display: grid; gap: 5px; margin: 7px 0 0; padding-left: 19px; }
+
+.info-tooltip {
+  position: relative;
+  display: inline-grid;
+  width: 1.15em;
+  height: 1.15em;
+  place-items: center;
+  margin-left: 0.25em;
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  border-radius: 50%;
+  color: #7dd3fc;
+  font: 600 0.76em/1 'Space Grotesk', sans-serif;
+  vertical-align: 0.08em;
+  cursor: help;
+}
+
+.info-tooltip::after {
+  position: absolute;
+  z-index: 40;
+  bottom: calc(100% + 9px);
+  left: 50%;
+  width: max-content;
+  max-width: min(260px, 72vw);
+  padding: 8px 10px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 8px;
+  color: #e0f2fe;
+  background: rgba(3, 9, 21, 0.98);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  content: attr(data-tooltip);
+  font: 400 0.76rem/1.45 'Space Grotesk', sans-serif;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.info-tooltip:hover::after, .info-tooltip:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+.mission-telemetry-drawer, .blackhole-controls { overflow: visible; }
+
+@media (max-width: 1050px) {
+  .satellite-page { grid-template-areas: "intro intro" "controls stage" "telemetry stage" "ground ground"; }
+  .blackhole-page { grid-template-areas: "intro intro" "title title" "controls stage" "notice stage" "legend stage" "drawer stage"; }
+  .three-body-page { grid-template-areas: "intro intro" "title title" "mass stage" "preset stage" "fine stage" "actions stage" "notice stage" "legend stage" "drawer stage"; }
+  .plasma-page { grid-template-areas: "intro intro" "controls stage" "drawer stage"; }
+}
+
+@media (max-width: 760px) {
+  .satellite-page { grid-template-areas: "intro" "controls" "stage" "telemetry" "ground"; }
+  .mission-page .what-am-i-looking-at { grid-area: auto; grid-column: 1; }
+  .guide-simulations { grid-template-columns: minmax(0, 1fr); }
+  .quick-guide { max-height: 92vh; }
+  .quick-guide-trigger { padding: 7px 9px; font-size: 0.7rem; }
+}
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.mission-page,
+.satellite-page {
+  animation: fadeSlideIn 420ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+
+.physics-primary-panel,
+.physics-subpanel {
+  animation: fadeSlideIn 260ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+
+.telemetry-metrics > div,
+.blackhole-metrics > div,
+.physics-constants > div {
+  position: relative;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid rgba(125, 211, 252, 0.08);
+  border-left: 2px solid rgba(56, 189, 248, 0.62);
+  border-radius: 7px;
+  background: linear-gradient(105deg, rgba(15, 35, 58, 0.58), rgba(9, 14, 28, 0.28));
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.telemetry-metrics > div:hover,
+.blackhole-metrics > div:hover,
+.physics-constants > div:hover {
+  z-index: 1;
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.3);
+  box-shadow: 0 7px 20px rgba(0, 0, 0, 0.2), 0 0 14px rgba(56, 189, 248, 0.08);
+}
+
+.blackhole-metrics > div { border-left-color: rgba(245, 158, 11, 0.72); }
+.blackhole-metrics > div:hover { border-color: rgba(245, 158, 11, 0.35); box-shadow: 0 7px 20px rgba(0,0,0,.2), 0 0 14px rgba(245,158,11,.1); }
+.physics-constants > div { margin: 3px 0; }
+
+input[type='range']:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.76);
+  outline-offset: 4px;
+  border-radius: 99px;
+  filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.55));
+}
+
+.preset-controls button:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 3px;
+  border-color: rgba(56, 189, 248, 0.7);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mission-page,
+  .satellite-page,
+  .physics-primary-panel,
+  .physics-subpanel {
+    animation: none;
+  }
+}
+
 .three-body-page .orbit-canvas-legend rect {
   fill: rgba(3, 6, 15, 0.88);
   stroke: rgba(148, 163, 184, 0.4);
@@ -2195,4 +2441,52 @@ input[type="range"]::-webkit-slider-thumb {
   .physics-subpanel {
     animation: none;
   }
+}
+
+/* Final observatory polish overrides */
+.physics-subpanel,
+.physics-primary-panel {
+  animation: fadeSlideIn 260ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+
+.telemetry-metrics > div,
+.blackhole-metrics > div,
+.physics-constants > div {
+  padding: 10px 10px 10px 12px;
+  border: 1px solid rgba(125, 211, 252, 0.08);
+  border-left: 2px solid rgba(56, 189, 248, 0.62);
+  border-radius: 7px;
+  background: linear-gradient(105deg, rgba(15, 35, 58, 0.58), rgba(9, 14, 28, 0.28));
+  transition: transform 180ms ease, border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.telemetry-metrics > div:hover,
+.blackhole-metrics > div:hover,
+.physics-constants > div:hover {
+  z-index: 1;
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.3);
+  box-shadow: 0 7px 20px rgba(0, 0, 0, 0.2), 0 0 14px rgba(56, 189, 248, 0.08);
+}
+
+.blackhole-metrics > div { border-left-color: rgba(245, 158, 11, 0.72); }
+.blackhole-metrics > div:hover { border-color: rgba(245, 158, 11, 0.35); box-shadow: 0 7px 20px rgba(0, 0, 0, 0.2), 0 0 14px rgba(245, 158, 11, 0.1); }
+.physics-constants > div { margin: 3px 0; }
+
+input[type='range']:focus-visible {
+  outline: 2px solid rgba(56, 189, 248, 0.76);
+  outline-offset: 4px;
+  border-radius: 99px;
+  filter: drop-shadow(0 0 7px rgba(56, 189, 248, 0.55));
+}
+
+.preset-controls button:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 3px;
+  border-color: rgba(56, 189, 248, 0.7);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mission-page, .satellite-page, .physics-primary-panel, .physics-subpanel { animation: none; }
 }

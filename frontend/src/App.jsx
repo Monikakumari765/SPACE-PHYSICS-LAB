@@ -45,6 +45,69 @@ function LoadingIndicator({ message }) {
   );
 }
 
+function WhatAmILookingAt({ children }) {
+  return (
+    <section className="what-am-i-looking-at hud-panel" aria-label="What am I looking at?">
+      <span className="education-kicker">MISSION BRIEF</span>
+      <h2>What Am I Looking At?</h2>
+      <p>{children}</p>
+    </section>
+  );
+}
+
+function InfoTooltip({ text }) {
+  return (
+    <span className="info-tooltip" tabIndex={0} role="img" aria-label={text} data-tooltip={text}>
+      ⓘ
+    </span>
+  );
+}
+
+function QuickGuide({ onClose }) {
+  useEffect(() => {
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [onClose]);
+
+  return (
+    <div className="guide-backdrop" onMouseDown={onClose}>
+      <section
+        className="quick-guide hud-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="quick-guide-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <button className="guide-close" type="button" onClick={onClose} aria-label="Close Quick Guide">×</button>
+        <span className="education-kicker">FIELD MANUAL · 01</span>
+        <h2 id="quick-guide-title">Quick Guide</h2>
+        <p className="guide-lede">Four ways to explore the physics shaping objects in space.</p>
+        <div className="guide-simulations">
+          <article><h3>01 · Live Satellites</h3><p>Choose a satellite group, select an object, and inspect its orbit, ground track, and closest-approach estimate.</p></article>
+          <article><h3>02 · Black Hole Lensing</h3><p>Adjust mass, spin, and probe distance to see how gravity bends light and changes the view near a black hole.</p></article>
+          <article><h3>03 · Three-Body Orbits</h3><p>Try an orbit preset, change the two-body mass ratio, and tune the spacecraft's starting position and velocity.</p></article>
+          <article><h3>04 · Space Plasma</h3><p>Change particle energy or load solar-wind conditions to explore how charged particles move through Earth's magnetic field.</p></article>
+        </div>
+        <div className="guide-system-note">
+          <h3>How the lab works</h3>
+          <p>The React interface sends your selected values to a Python FastAPI backend. SciPy computes relativistic and three-body trajectories, while SGP4 propagates satellite TLEs; results return to the browser as telemetry and visual paths.</p>
+        </div>
+        <div className="guide-experiments">
+          <h3>Try these experiments</h3>
+          <ol>
+            <li>Increase black-hole spin and compare the prograde and retrograde photon spheres.</li>
+            <li>Switch the three-body mass system, then nudge the initial velocity sliders.</li>
+            <li>Raise plasma particle energy and watch which paths enter the loss cone.</li>
+          </ol>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function PhysicsTabs({ telemetry, equations, solver, constants }) {
   const [activeTab, setActiveTab] = useState("telemetry");
   const [activeSection, setActiveSection] = useState("equations");
@@ -89,6 +152,7 @@ function PhysicsTabs({ telemetry, equations, solver, constants }) {
       </div>
       <section
         id="physics-primary-panel"
+        key={activeTab}
         className="physics-primary-panel"
         role="tabpanel"
         aria-labelledby={
@@ -122,6 +186,7 @@ function PhysicsTabs({ telemetry, equations, solver, constants }) {
             </div>
             <div
               id="physics-subpanel"
+              key={activeSection}
               className="physics-subpanel"
               role="tabpanel"
               aria-labelledby={`physics-${activeSection}-tab`}
@@ -293,6 +358,7 @@ function SatellitesPage() {
   );
   return (
     <div className="satellite-page">
+      <WhatAmILookingAt>Satellites travel around Earth at high speed, following paths set by gravity. Choose one to see where it is now and where its orbit will carry it next.</WhatAmILookingAt>
       <div className="satellite-visualization">
         <div className="telemetry-panel hud-panel">
           <h3>Live Orbital Telemetry (SGP4)</h3>
@@ -362,7 +428,7 @@ function SatellitesPage() {
                     </dl>
                     {conjunction && (
                       <div className="conjunction-alert" role="status">
-                        <strong>Conjunction / Closest Approach</strong>
+                        <strong>Conjunction / Closest Approach <InfoTooltip text="This is the smallest separation estimated between the two tracked satellites during the forecast window." /></strong>
                         <span>{conjunction.satellite_names.join(" + ")}</span>
                         <span>
                           {conjunction.distance_km.toFixed(1)} km in{" "}
@@ -600,6 +666,7 @@ function BlackHolePage() {
 
   return (
     <main className="visualization-page mission-page blackhole-page">
+      <WhatAmILookingAt>A black hole's gravity can bend light into dramatic arcs around its dark center. Change its spin and a nearby probe's distance to explore how the view and the flow of time can shift.</WhatAmILookingAt>
       <h3>Rotating Kerr Black Hole Geodesic Lensing</h3>
       <div className="blackhole-controls">
         <label className="blackhole-slider">
@@ -633,7 +700,7 @@ function BlackHolePage() {
           />
         </label>
         <label className="blackhole-slider">
-          <span>Black Hole Spin (a/M): {spin.toFixed(2)}</span>
+          <span>Black Hole Spin (a/M): {spin.toFixed(2)} <InfoTooltip text="This ratio compares the black hole's spin with its mass; higher values make the rotating spacetime effects stronger." /></span>
           <input
             type="range"
             min="0"
@@ -648,7 +715,7 @@ function BlackHolePage() {
           />
         </label>
         <label className="blackhole-slider">
-          <span>Probe Radius (r / rₛ): {probeRadius.toFixed(2)}</span>
+          <span>Probe Radius (r / rₛ): {probeRadius.toFixed(2)} <InfoTooltip text="This is the probe's distance from the center measured in Schwarzschild radii; closer probes experience stronger time dilation." /></span>
           <input
             type="range"
             min="1.01"
@@ -773,6 +840,13 @@ function BlackHolePage() {
           aria-label="Black hole gravitational lensing simulation"
         >
           <defs>
+            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="0.09" result="softGlow" />
+              <feMerge>
+                <feMergeNode in="softGlow" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
             <linearGradient id="accretion-disk-gradient" x1="0" y1="0.5" x2="1" y2="0.5">
               <stop offset="0%" stopColor="#eff6ff" stopOpacity="1" />
               <stop offset="22%" stopColor="#60a5fa" stopOpacity="0.95" />
@@ -794,6 +868,7 @@ function BlackHolePage() {
             stroke="#f97316"
             strokeDasharray="0.15"
             strokeWidth="0.05"
+            filter="url(#glow)"
           />
           <ellipse
             cx="0"
@@ -803,7 +878,7 @@ function BlackHolePage() {
             fill="none"
             stroke="url(#accretion-disk-gradient)"
             strokeWidth={data.photon_sphere * 0.42}
-            filter="url(#accretion-disk-glow)"
+            filter="url(#glow)"
           />
           <ellipse
             cx="0"
@@ -820,6 +895,7 @@ function BlackHolePage() {
               fill="none"
               stroke={ray.captured ? "#ef4444" : "#38bdf8"}
               strokeWidth="0.04"
+              filter="url(#glow)"
               points={ray.points.map((point) => `${point.x},${point.y}`).join(" ")}
             />
           ))}
@@ -1010,6 +1086,7 @@ function ThreeBodyPage() {
 
   return (
     <main className="visualization-page mission-page three-body-page">
+      <WhatAmILookingAt>Two large bodies, such as Earth and the Moon, tug on a much smaller spacecraft at the same time. Explore how their combined gravity creates stable regions and sends spacecraft along different paths.</WhatAmILookingAt>
       <h3>Circular Restricted Three-Body Problem (Co-Rotating Frame)</h3>
       <label className="mass-system-select">
         <span>Mass ratio system</span>
@@ -1131,7 +1208,7 @@ function ThreeBodyPage() {
       <PhysicsTabs
         telemetry={
           <section className="jacobi-telemetry" aria-live="polite">
-            <span>Live Jacobi Constant (C<sub>J</sub>)</span>
+            <span>Live Jacobi Constant (C<sub>J</sub>) <InfoTooltip text="The Jacobi constant combines a spacecraft's motion and position in the rotating system and stays nearly fixed along an ideal trajectory." /></span>
             <strong>{data.jacobi_constant.toFixed(6)}</strong>
             <small>
               {system.label} system · μ ={" "}
@@ -1200,6 +1277,15 @@ function ThreeBodyPage() {
         role="img"
         aria-label="Three-body trajectory, Lagrange points, and zero-velocity forbidden regions"
       >
+        <defs>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="0.025" result="softGlow" />
+            <feMerge>
+              <feMergeNode in="softGlow" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
         {data.grid_y.map((y, rowIndex) =>
           data.forbidden_grid[rowIndex]?.map((forbidden, columnIndex) =>
             forbidden ? (
@@ -1235,7 +1321,7 @@ function ThreeBodyPage() {
           {system.secondary}
         </text>
         {data.lagrange.map((point) => (
-          <g key={point.label}>
+          <g key={point.label} filter="url(#glow)">
             <circle cx={point.x} cy={point.y} r="0.02" fill="#facc15" />
             <text x={point.x + 0.03} y={point.y} fill="#facc15" fontSize="0.07">
               {point.label}
@@ -1250,6 +1336,7 @@ function ThreeBodyPage() {
             strokeWidth="0.018"
             strokeDasharray="0.03 0.02"
             strokeOpacity="0.85"
+            filter="url(#glow)"
           />
         )}
         <path
@@ -1258,6 +1345,7 @@ function ThreeBodyPage() {
           fill="none"
           stroke="#38bdf8"
           strokeWidth="0.012"
+          filter="url(#glow)"
         />
         <g className="orbit-canvas-legend" aria-hidden="true">
           <rect x="-1.54" y="-1.12" width="1.08" height="0.24" rx="0.035" />
@@ -1441,6 +1529,7 @@ function PlasmaPage() {
   ).length;
   return (
     <main className="visualization-page mission-page plasma-page">
+      <WhatAmILookingAt>Earth's magnetic field traps and guides charged particles from the Sun. Change their energy to see how they spiral around the field and which ones can reach the atmosphere.</WhatAmILookingAt>
       <div className="canvas-page">
         <div className="telemetry-panel plasma-controls hud-panel">
           <h3>Solar Wind Van Allen Magnetic Bottle</h3>
@@ -1566,7 +1655,7 @@ function PlasmaPage() {
           <>
             <h4>Magnetosphere Telemetry</h4>
             <div className="plasma-fan-status">
-              <strong>Five-particle pitch-angle fan</strong>
+              <strong>Five-particle pitch-angle fan <InfoTooltip text="Pitch angle is the tilt between a particle's direction of travel and the magnetic field; different angles trace different paths." /></strong>
               <span>15° · 30° · 45° · 60° · 75°</span>
               <span>
                 Aurora loss-cone entries: {lossConeCount}/{particles.length || 5}
@@ -1641,8 +1730,10 @@ function PlasmaPage() {
 
 function Navbar({ apiStatus }) {
   const location = useLocation();
+  const [guideOpen, setGuideOpen] = useState(false);
 
   return (
+    <>
     <nav className="navbar" aria-label="Space physics simulations">
       <div className="navbar-brand">
         Deep-Space Physics &amp; Orbital Telemetry Lab
@@ -1651,6 +1742,7 @@ function Navbar({ apiStatus }) {
       <Link className={location.pathname === "/blackhole" ? "active" : ""} to="/blackhole">2. Black Hole Lensing</Link>
       <Link className={location.pathname === "/three-body" ? "active" : ""} to="/three-body">3. 3-Body &amp; Lagrange</Link>
       <Link className={location.pathname === "/plasma" ? "active" : ""} to="/plasma">4. Space Plasma</Link>
+      <button className="quick-guide-trigger" type="button" onClick={() => setGuideOpen(true)}>ⓘ Quick Guide</button>
       <span
         className={`api-status api-status-${apiStatus}`}
         role="status"
@@ -1665,6 +1757,8 @@ function Navbar({ apiStatus }) {
             : "CHECKING API · 8000"}
       </span>
     </nav>
+    {guideOpen && <QuickGuide onClose={() => setGuideOpen(false)} />}
+    </>
   );
 }
 
