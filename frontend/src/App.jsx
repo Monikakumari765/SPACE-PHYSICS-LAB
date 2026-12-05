@@ -161,23 +161,26 @@ function downloadCsv(filename, headers, rows) {
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-function CsvDownloadButton({ filename, headers, rows }) {
+function CsvDownloadButton({ filename, headers, rows, downloaded, onDownloaded }) {
   return (
     <button
-      className="lab-action-button"
+      className={`lab-action-button${downloaded ? " csv-downloaded" : ""}`}
       type="button"
       disabled={rows.length === 0}
-      onClick={() => downloadCsv(filename, headers, rows)}
+      onClick={() => {
+        downloadCsv(filename, headers, rows);
+        onDownloaded();
+      }}
     >
-      Download CSV Data
+      {downloaded ? <><span aria-hidden="true">✓</span> CSV Downloaded</> : "Download CSV Data"}
     </button>
   );
 }
 
-function GhostOrbitButton({ active, disabled, onClick }) {
+function GhostOrbitButton({ active, disabled, onClick, amber = false }) {
   return (
     <button
-      className={`lab-action-button${active ? " ghost-active" : ""}`}
+      className={`lab-action-button${active ? " ghost-active" : ""}${active && amber ? " ghost-amber" : ""}`}
       type="button"
       aria-pressed={active}
       disabled={disabled}
@@ -288,25 +291,6 @@ function SatellitesPage() {
   const selectedSatellite = sats.find(
     (satellite) => satellite.name === selectedSatelliteName,
   );
-  const satelliteCsvRows = sats.flatMap((satellite) =>
-    (satellite.orbit ?? []).map((point, index) => {
-      const groundTrackPoint = satellite.ground_track?.[index] ?? {};
-      const telemetry = index === 0 ? satellite.telemetry ?? {} : {};
-      return [
-        satellite.name,
-        index,
-        point.x,
-        point.y,
-        point.z,
-        groundTrackPoint.latitude_deg ?? "",
-        groundTrackPoint.longitude_deg ?? "",
-        telemetry.altitude_km ?? "",
-        telemetry.speed_km_s ?? "",
-        telemetry.inclination_deg ?? "",
-      ];
-    }),
-  );
-
   return (
     <div className="satellite-page">
       <div className="satellite-visualization">
@@ -332,24 +316,6 @@ function SatellitesPage() {
             </select>
           </label>
           <p>Active satellites tracked: {sats.length}</p>
-          <div className="lab-actions compact">
-            <CsvDownloadButton
-              filename={`satellite-orbits-${group}.csv`}
-              headers={[
-                "satellite",
-                "sample_index",
-                "x",
-                "y",
-                "z",
-                "latitude_deg",
-                "longitude_deg",
-                "altitude_km",
-                "speed_km_s",
-                "inclination_deg",
-              ]}
-              rows={satelliteCsvRows}
-            />
-          </div>
           {loading && <LoadingIndicator message="Loading satellite telemetry..." />}
           {sats.map((satellite, index) => (
             <button
@@ -611,17 +577,6 @@ function BlackHolePage() {
     data.photon_sphere_prograde,
     data.photon_sphere_retrograde,
   );
-  const blackholeCsvRows = data.rays.flatMap((ray, rayIndex) =>
-    ray.points.map((point, pointIndex) => [
-      rayIndex,
-      ray.impact_param,
-      ray.captured,
-      pointIndex,
-      point.x,
-      point.y,
-    ]),
-  );
-
   useEffect(() => {
     let active = true;
     axios
@@ -706,18 +661,6 @@ function BlackHolePage() {
         </label>
       </div>
       <div className="lab-actions">
-        <CsvDownloadButton
-          filename="black-hole-rays.csv"
-          headers={[
-            "ray_index",
-            "impact_parameter",
-            "captured",
-            "point_index",
-            "x",
-            "y",
-          ]}
-          rows={blackholeCsvRows}
-        />
         <GhostOrbitButton
           active={ghostRays !== null}
           disabled={data.rays.length === 0}
@@ -971,6 +914,7 @@ function ThreeBodyPage() {
     getPresetInitialState("halo", MASS_SYSTEMS.earthMoon.mu),
   );
   const [ghostTrajectory, setGhostTrajectory] = useState(null);
+  const [csvDownloaded, setCsvDownloaded] = useState(false);
   const [data, setData] = useState({
     trajectory: [],
     lagrange: [],
@@ -995,6 +939,7 @@ function ThreeBodyPage() {
   };
 
   useEffect(() => {
+    setCsvDownloaded(false);
     let active = true;
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => {
@@ -1182,10 +1127,13 @@ function ThreeBodyPage() {
           filename="three-body-trajectory.csv"
           headers={["sample_index", "x", "y"]}
           rows={threeBodyCsvRows}
+          downloaded={csvDownloaded}
+          onDownloaded={() => setCsvDownloaded(true)}
         />
         <GhostOrbitButton
           active={ghostTrajectory !== null}
           disabled={data.trajectory.length === 0}
+          amber
           onClick={() =>
             setGhostTrajectory((current) =>
               current === null ? data.trajectory : null,
@@ -1313,19 +1261,26 @@ function ThreeBodyPage() {
           <path
             d={ghostTrajectoryPath}
             fill="none"
-            stroke="#cbd5e1"
+            stroke="#f59e0b"
             strokeWidth="0.018"
-            strokeDasharray="0.04 0.03"
-            opacity="0.75"
+            strokeDasharray="0.03 0.02"
+            strokeOpacity="0.85"
           />
         )}
         <path
           id="spacecraft-trajectory"
           d={trajectoryPath}
           fill="none"
-          stroke="#22c55e"
+          stroke="#38bdf8"
           strokeWidth="0.012"
         />
+        <g className="orbit-canvas-legend" aria-hidden="true">
+          <rect x="-1.54" y="-1.12" width="1.08" height="0.24" rx="0.035" />
+          <line x1="-1.48" y1="-1.055" x2="-1.34" y2="-1.055" className="active-key" />
+          <text x="-1.30" y="-1.035">Active Orbit</text>
+          <line x1="-1.48" y1="-0.965" x2="-1.34" y2="-0.965" className="ghost-key" />
+          <text x="-1.30" y="-0.945">Frozen Ghost Orbit</text>
+        </g>
         {trajectoryPath && (
           <circle r="0.035" fill="#fb923c" stroke="#fff7ed" strokeWidth="0.012">
             <animateMotion
@@ -1499,18 +1454,6 @@ function PlasmaPage() {
   const lossConeCount = particles.filter(
     (particle) => particle.entered_loss_cone,
   ).length;
-  const plasmaCsvRows = particles.flatMap((particle) =>
-    particle.points.map((point, index) => [
-      particle.pitch_angle_deg,
-      index,
-      point.x,
-      point.y,
-      point.z,
-      particle.entered_loss_cone,
-      particle.hemisphere ?? "",
-    ]),
-  );
-
   return (
     <main className="visualization-page mission-page plasma-page">
       <div className="canvas-page">
@@ -1544,19 +1487,6 @@ function PlasmaPage() {
               : "Load Live NOAA Solar Wind"}
           </button>
           <div className="lab-actions compact plasma-actions">
-            <CsvDownloadButton
-              filename="plasma-particle-trajectories.csv"
-              headers={[
-                "pitch_angle_deg",
-                "sample_index",
-                "x",
-                "y",
-                "z",
-                "entered_loss_cone",
-                "hemisphere",
-              ]}
-              rows={plasmaCsvRows}
-            />
             <GhostOrbitButton
               active={ghostParticles !== null}
               disabled={particles.length === 0}
