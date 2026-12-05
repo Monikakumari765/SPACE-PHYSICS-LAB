@@ -36,6 +36,8 @@ body {
   margin: 0;
   background-color: #03060f;
   background-image:
+    radial-gradient(ellipse at 48% -18%, rgba(76, 29, 149, 0.2), transparent 42rem),
+    radial-gradient(ellipse at 4% 72%, rgba(14, 116, 144, 0.1), transparent 36rem),
     radial-gradient(ellipse at 12% 18%, rgba(30, 27, 75, 0.52), transparent 42rem),
     radial-gradient(ellipse at 86% 26%, rgba(8, 51, 68, 0.4), transparent 38rem),
     radial-gradient(ellipse at 18% 0%, rgba(56, 189, 248, 0.12), transparent 38rem),
@@ -43,7 +45,7 @@ body {
     linear-gradient(rgba(125, 211, 252, 0.025) 1px, transparent 1px),
     linear-gradient(90deg, rgba(125, 211, 252, 0.025) 1px, transparent 1px),
     radial-gradient(rgba(125, 211, 252, 0.12) 0.65px, transparent 0.8px);
-  background-size: auto, auto, auto, auto, 24px 24px, 24px 24px, 24px 24px;
+  background-size: auto, auto, auto, auto, auto, 24px 24px, 24px 24px, 24px 24px, 24px 24px;
   background-attachment: fixed;
 }
 

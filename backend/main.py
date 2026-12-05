@@ -1,19 +1,99 @@
+import json
 import math
+import os
 import sys
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from time import monotonic
-from typing import Annotated
+from typing import Annotated, Any
 
 import numpy as np
 import requests
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
+from pydantic import BaseModel, Field
 from scipy.integrate import solve_ivp
 from scipy.optimize import brentq
 from sgp4.api import Satrec, jday
 
 app = FastAPI()
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
+
+class PhysicsQuestion(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    page: str = Field(min_length=1, max_length=120)
+    telemetry: dict[str, Any] = Field(default_factory=dict)
+
+
+def _fallback_physics_answer(page: str, telemetry: dict[str, Any]) -> str:
+    if telemetry:
+        readings = "; ".join(
+            f"{key.replace('_', ' ')}: {json.dumps(value, ensure_ascii=True)}"
+            for key, value in list(telemetry.items())[:8]
+        )
+        if len(telemetry) > 8:
+            readings += f"; plus {len(telemetry) - 8} more readings"
+    else:
+        readings = "no live readings are available yet"
+    return (
+        f"The AI service is offline, so here is a quick field note for {page}. "
+        f"The current simulation reports {readings}. These values describe the state of the model right now. "
+        "Try changing one control at a time to see which part of the motion responds most."
+    )
+
+
+@app.post("/api/ai/ask")
+def ask_physics_copilot(request: PhysicsQuestion):
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return {
+            "answer": _fallback_physics_answer(request.page, request.telemetry),
+            "mode": "fallback",
+        }
+
+    system_instruction = (
+        "You are an encouraging astrophysics lab assistant for a public space physics lab. "
+        "Explain the user's live simulation parameters clearly, ground your answer in the provided telemetry, "
+        "and use 3–4 short sentences. Define technical terms in everyday language. "
+        "Do not invent readings or claim the simulation proves more than it models."
+    )
+    prompt = (
+        f"Active simulation page: {request.page}\n"
+        f"Live telemetry (JSON): {json.dumps(request.telemetry, ensure_ascii=True, default=str)}\n"
+        f"Visitor question: {request.question.strip()}"
+    )
+    try:
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(timeout=15_000),
+        )
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                temperature=0.4,
+                max_output_tokens=240,
+            ),
+        )
+        answer = (response.text or "").strip()
+        if answer:
+            return {"answer": answer, "mode": "gemini"}
+    except Exception:
+        pass
+
+    return {
+        "answer": _fallback_physics_answer(request.page, request.telemetry),
+        "mode": "fallback",
+    }
 
 app.add_middleware(
     CORSMiddleware,

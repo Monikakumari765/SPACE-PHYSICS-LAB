@@ -3,11 +3,12 @@ import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-do
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Line, OrbitControls, Sphere, Stars } from "@react-three/drei";
 import axios from "axios";
+import { createPortal } from "react-dom";
 import "./App.css";
 
 const API = "http://localhost:8000/api";
 const API_HEALTH_URL = "http://localhost:8000/openapi.json";
-const PLASMA_PARTICLE_COLORS = ["#38bdf8", "#a78bfa", "#fb923c", "#f472b6", "#facc15"];
+const PLASMA_PARTICLE_COLORS = ["#a855f7", "#38bdf8", "#a855f7", "#38bdf8", "#a855f7"];
 
 function getApiErrorMessage(context, error) {
   if (axios.isAxiosError(error) && !error.response) {
@@ -105,6 +106,99 @@ function QuickGuide({ onClose }) {
         </div>
       </section>
     </div>
+  );
+}
+
+function AICoPilot({ page, telemetry }) {
+  const [open, setOpen] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [messages, setMessages] = useState([
+    { role: "assistant", text: "Hi, I’m your Physics Co-Pilot. Ask me about the live simulation or try one of the prompts below." },
+  ]);
+  const endOfMessages = useRef(null);
+  const suggestions = [
+    "Explain what I am seeing right now",
+    "Which slider changes this the most?",
+    "Real-world space mission example",
+  ];
+
+  useEffect(() => {
+    if (open) endOfMessages.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading, open]);
+
+  const sendQuestion = async (suggestedQuestion = question) => {
+    const text = suggestedQuestion.trim();
+    if (!text || loading) return;
+    setMessages((current) => [...current, { role: "user", text }]);
+    setQuestion("");
+    setLoading(true);
+    try {
+      const response = await axios.post(`${API}/ai/ask`, {
+        question: text,
+        page,
+        telemetry,
+      });
+      setMessages((current) => [
+        ...current,
+        { role: "assistant", text: response.data.answer, mode: response.data.mode },
+      ]);
+    } catch {
+      setMessages((current) => [
+        ...current,
+        { role: "assistant", text: "I can’t reach the lab server right now. Check that the Python backend is running, then try again.", mode: "fallback" },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return createPortal(
+    <div className="ai-copilot-root">
+      {open && (
+        <section className="ai-copilot-drawer hud-panel" role="dialog" aria-label="AI Physics Co-Pilot chat">
+          <header className="ai-copilot-header">
+            <div className="ai-copilot-avatar" aria-hidden="true">✦</div>
+            <div><strong>AI Physics Co-Pilot</strong><span>{page} · live context connected</span></div>
+            <button type="button" className="ai-copilot-close" onClick={() => setOpen(false)} aria-label="Close chat">×</button>
+          </header>
+          <div className="ai-copilot-suggestions" aria-label="Suggested questions">
+            {suggestions.map((suggestion) => (
+              <button key={suggestion} type="button" disabled={loading} onClick={() => sendQuestion(suggestion)}>{suggestion}</button>
+            ))}
+          </div>
+          <div className="ai-copilot-messages" aria-live="polite">
+            {messages.map((message, index) => (
+              <div className={`ai-copilot-message ${message.role}`} key={`${message.role}-${index}`}>
+                <p>{message.text}</p>
+                {message.mode === "fallback" && <small>Offline field note · based on current telemetry</small>}
+              </div>
+            ))}
+            {loading && <div className="ai-copilot-thinking" role="status"><i /> Mapping the physics…</div>}
+            <div ref={endOfMessages} />
+          </div>
+          <form className="ai-copilot-input" onSubmit={(event) => { event.preventDefault(); sendQuestion(); }}>
+            <input
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              placeholder="Ask about this simulation…"
+              aria-label="Ask the Physics Co-Pilot"
+              maxLength={2000}
+            />
+            <button type="submit" disabled={loading || !question.trim()} aria-label="Send question">↑</button>
+          </form>
+        </section>
+      )}
+      <button
+        className={`ai-copilot-launcher${open ? " open" : ""}`}
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span aria-hidden="true">✨</span> AI Physics Co-Pilot
+      </button>
+    </div>,
+    document.body,
   );
 }
 
@@ -242,10 +336,10 @@ function CsvDownloadButton({ filename, headers, rows, downloaded, onDownloaded }
   );
 }
 
-function GhostOrbitButton({ active, disabled, onClick, amber = false }) {
+function GhostOrbitButton({ active, disabled, onClick, amber = false, className = "" }) {
   return (
     <button
-      className={`lab-action-button${active ? " ghost-active" : ""}${amber ? " ghost-amber" : ""}`}
+      className={`lab-action-button${active ? " ghost-active" : ""}${amber ? " ghost-amber" : ""}${className ? ` ${className}` : ""}`}
       type="button"
       aria-pressed={active}
       disabled={disabled}
@@ -610,6 +704,17 @@ function SatellitesPage() {
           <span>180°W</span><span>90°W</span><span>0°</span><span>90°E</span><span>180°E</span>
         </div>
       </section>
+      <AICoPilot
+        page="Live Satellites"
+        telemetry={{
+          group,
+          tracked_satellites: sats.length,
+          selected_satellite: selectedSatellite?.name ?? null,
+          ...(selectedSatellite?.telemetry ?? {}),
+          conjunction_distance_km: conjunction?.distance_km ?? null,
+          conjunction_minutes: conjunction?.minutes_from_now ?? null,
+        }}
+      />
     </div>
   );
 }
@@ -913,6 +1018,21 @@ function BlackHolePage() {
         <span><i className="disk-swatch approaching" /> Approaching / blueshifted</span>
         <span><i className="disk-swatch receding" /> Receding / redshifted</span>
       </div>
+      <AICoPilot
+        page="Black Hole Lensing"
+        telemetry={{
+          mass_solar_masses: mass,
+          ray_density: density,
+          spin_a_over_M: spin,
+          probe_radius_in_schwarzschild_radii: probeRadius,
+          schwarzschild_radius: data.rs,
+          photon_sphere_prograde: data.photon_sphere_prograde,
+          photon_sphere_retrograde: data.photon_sphere_retrograde,
+          captured_ray_percent: data.captured_percentage,
+          deflected_ray_percent: data.deflected_percentage,
+          time_dilation_factor: timeDilationFactor,
+        }}
+      />
     </main>
   );
 }
@@ -1372,6 +1492,21 @@ function ThreeBodyPage() {
         </span>
         <span>Unshaded regions are energetically accessible.</span>
       </div>
+      <AICoPilot
+        page="Three-Body Orbits"
+        telemetry={{
+          preset,
+          mass_system: system.label,
+          mass_ratio_mu: system.mu,
+          jacobi_constant: data.jacobi_constant,
+          initial_x: initialState.x0,
+          initial_y: initialState.y0,
+          initial_vx: initialState.vx0,
+          initial_vy: initialState.vy0,
+          trajectory_samples: data.trajectory.length,
+          loading,
+        }}
+      />
     </main>
   );
 }
@@ -1564,12 +1699,17 @@ function PlasmaPage() {
             <GhostOrbitButton
               active={ghostParticles !== null}
               disabled={particles.length === 0}
+              className={ghostParticles !== null ? "clear-ghost-orbit" : ""}
               onClick={() =>
                 setGhostParticles((current) =>
                   current === null ? particles : null,
                 )
               }
             />
+          </div>
+          <div className="plasma-orbit-legend" aria-label="Plasma trajectory colors">
+            <span><i className="plasma-legend-line active" /> Active Plasma Fan</span>
+            <span><i className="plasma-legend-line frozen" /> Frozen Baseline Ghost</span>
           </div>
           {loading && <LoadingIndicator message="Simulating particle fan..." />}
           <ApiError message={error} />
@@ -1605,27 +1745,27 @@ function PlasmaPage() {
             hemisphere="south"
             active={particles.some((particle) => particle.hemisphere === "south")}
           />
-          {ghostParticles?.map((particle) =>
+          {ghostParticles?.map((particle, idx) =>
             particle.points.length > 1 ? (
               <Line
-                key={`ghost-particle-${particle.pitch_angle_deg}`}
+                key={`ghost-${idx}`}
                 points={particle.points.map((point) => [
                   point.x,
                   point.y,
                   point.z,
                 ])}
-                color="#cbd5e1"
+                color="#f59e0b"
                 lineWidth={1.5}
-                dashed
-                dashSize={0.06}
-                gapSize={0.04}
+                dashed={true}
+                dashSize={0.18}
+                gapSize={0.12}
+                transparent={true}
+                opacity={0.75}
               />
             ) : null,
           )}
           {particles.map((particle, index) => {
-            const color = particle.entered_loss_cone
-              ? "#4ade80"
-              : PLASMA_PARTICLE_COLORS[index];
+            const color = PLASMA_PARTICLE_COLORS[index % PLASMA_PARTICLE_COLORS.length];
             return (
               <group key={particle.pitch_angle_deg}>
                 {particle.points.length > 1 && (
@@ -1637,6 +1777,7 @@ function PlasmaPage() {
                     ])}
                     color={color}
                     lineWidth={particle.entered_loss_cone ? 2.5 : 1.5}
+                    dashed={false}
                   />
                 )}
                 <MovingProton
@@ -1723,6 +1864,17 @@ function PlasmaPage() {
             </dl>
           </>
         }
+      />
+      <AICoPilot
+        page="Space Plasma"
+        telemetry={{
+          particle_energy_keV: energy,
+          particle_count: particles.length,
+          pitch_angles_degrees: particles.map((particle) => particle.pitch_angle_deg),
+          loss_cone_entries: lossConeCount,
+          solar_wind_status: solarWindStatus || "not loaded",
+          solar_wind_fallback: solarWindFallback,
+        }}
       />
     </main>
   );
