@@ -180,7 +180,7 @@ function CsvDownloadButton({ filename, headers, rows, downloaded, onDownloaded }
 function GhostOrbitButton({ active, disabled, onClick, amber = false }) {
   return (
     <button
-      className={`lab-action-button${active ? " ghost-active" : ""}${active && amber ? " ghost-amber" : ""}`}
+      className={`lab-action-button${active ? " ghost-active" : ""}${amber ? " ghost-amber" : ""}`}
       type="button"
       aria-pressed={active}
       disabled={disabled}
@@ -553,7 +553,6 @@ function BlackHolePage() {
   const [density, setDensity] = useState(22);
   const [spin, setSpin] = useState(0.0);
   const [probeRadius, setProbeRadius] = useState(1.5);
-  const [ghostRays, setGhostRays] = useState(null);
   const [data, setData] = useState({
     rs: 0.4,
     event_horizon: 0.4,
@@ -659,15 +658,6 @@ function BlackHolePage() {
             onChange={(event) => setProbeRadius(Number(event.target.value))}
           />
         </label>
-      </div>
-      <div className="lab-actions">
-        <GhostOrbitButton
-          active={ghostRays !== null}
-          disabled={data.rays.length === 0}
-          onClick={() =>
-            setGhostRays((current) => (current === null ? data.rays : null))
-          }
-        />
       </div>
       {loading && <LoadingIndicator message="Tracing photon geodesics..." />}
       <ApiError message={error} />
@@ -824,17 +814,6 @@ function BlackHolePage() {
             stroke="url(#accretion-disk-gradient)"
             strokeWidth={data.photon_sphere * 0.12}
           />
-          {ghostRays?.map((ray, index) => (
-            <polyline
-              key={`ghost-ray-${index}`}
-              fill="none"
-              stroke="#cbd5e1"
-              strokeWidth="0.03"
-              strokeDasharray="0.14 0.12"
-              opacity="0.72"
-              points={ray.points.map((point) => `${point.x},${point.y}`).join(" ")}
-            />
-          ))}
           {data.rays.map((ray, index) => (
             <polyline
               key={index}
@@ -1130,16 +1109,22 @@ function ThreeBodyPage() {
           downloaded={csvDownloaded}
           onDownloaded={() => setCsvDownloaded(true)}
         />
-        <GhostOrbitButton
-          active={ghostTrajectory !== null}
-          disabled={data.trajectory.length === 0}
-          amber
-          onClick={() =>
-            setGhostTrajectory((current) =>
-              current === null ? data.trajectory : null,
-            )
-          }
-        />
+        {ghostTrajectory?.length > 0 ? (
+          <button
+            className="lab-action-button clear-ghost-orbit"
+            type="button"
+            onClick={() => setGhostTrajectory([])}
+          >
+            Clear Ghost Orbit
+          </button>
+        ) : (
+          <GhostOrbitButton
+            active={false}
+            disabled={data.trajectory.length === 0}
+            amber
+            onClick={() => setGhostTrajectory(data.trajectory)}
+          />
+        )}
       </div>
       {loading && <LoadingIndicator message="Integrating spacecraft trajectory..." />}
       <ApiError message={error} />
