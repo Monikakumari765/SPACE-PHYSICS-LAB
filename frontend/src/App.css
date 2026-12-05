@@ -1033,6 +1033,194 @@ input[type="range"] {
   box-shadow: 0 0 9px rgb(248 113 113 / 55%);
 }
 
+/* Deep-space tactical observatory surface system */
+.space-lab {
+  color: #dbe7f5;
+  background: transparent;
+  font-family: 'Space Grotesk', sans-serif;
+}
+
+.hud-panel,
+.telemetry-panel,
+.telemetry-card,
+.ground-track-card,
+.blackhole-telemetry,
+.jacobi-telemetry,
+.mission-telemetry-drawer,
+.physics-card,
+.plasma-fan-status {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.22) !important;
+  border-radius: 14px;
+  background: rgba(9, 14, 28, 0.78) !important;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255,255,255,0.035);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.hud-panel::before,
+.telemetry-panel::before,
+.telemetry-card::before,
+.ground-track-card::before,
+.mission-telemetry-drawer::before {
+  position: absolute;
+  top: 0;
+  left: 18px;
+  width: 74px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #38bdf8, transparent);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+  content: '';
+  pointer-events: none;
+}
+
+.hud-panel::after,
+.telemetry-panel::after,
+.telemetry-card::after,
+.ground-track-card::after,
+.mission-telemetry-drawer::after {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 18px;
+  height: 18px;
+  border-top: 1px solid rgba(56, 189, 248, 0.55);
+  border-right: 1px solid rgba(56, 189, 248, 0.55);
+  content: '';
+  pointer-events: none;
+}
+
+.navbar {
+  gap: 7px;
+  border-bottom-color: rgba(56, 189, 248, 0.2);
+  background: rgba(3, 6, 15, 0.84);
+}
+
+.navbar a {
+  position: relative;
+  border-radius: 999px;
+  color: #a9b8cc;
+  font-family: 'Space Grotesk', sans-serif;
+  transition: color 220ms ease, background 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.navbar a:hover {
+  border-color: rgba(56, 189, 248, 0.3);
+  color: #eaf8ff;
+  background: rgba(56, 189, 248, 0.08) !important;
+}
+
+.navbar a.active {
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #03111d;
+  background: #38bdf8 !important;
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.24);
+}
+
+.api-status-connected { border-color: rgba(16, 185, 129, 0.34); color: #a7f3d0; }
+.api-status-connected i { background: #10b981; box-shadow: 0 0 12px rgba(16, 185, 129, 0.85); }
+
+.physics-primary-tabs,
+.physics-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid rgba(56, 189, 248, 0.13);
+  border-radius: 999px;
+  background: rgba(3, 6, 15, 0.62);
+}
+
+.physics-primary-tab,
+.physics-subtab {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: #94a3b8;
+  background: transparent;
+  cursor: pointer;
+  transition: color 200ms ease, background 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.physics-primary-tab:hover,
+.physics-subtab:hover { color: #e0f2fe; background: rgba(56, 189, 248, 0.09); }
+.physics-primary-tab[aria-selected='true'],
+.physics-subtab[aria-selected='true'] {
+  border-color: rgba(56, 189, 248, 0.3);
+  color: #e0f7ff;
+  background: rgba(14, 116, 144, 0.35);
+  box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.08), 0 0 14px rgba(56, 189, 248, 0.1);
+}
+
+.physics-equation { color: #fcd38a; background: rgba(120, 53, 15, 0.24); }
+.conjunction-alert { border-color: rgba(245, 158, 11, 0.42); }
+.conjunction-alert strong, .telemetry-metrics dd, .blackhole-metrics dd { color: #f59e0b; }
+.blackhole-slider,
+.orbit-finetune-controls label,
+.plasma-controls label,
+.telemetry-metrics dd,
+.physics-constants dd,
+.physics-equation,
+.conjunction-alert span {
+  font-family: var(--space-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+input[type='range'] {
+  height: 18px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 3px;
+  border: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(56,189,248,.88), rgba(56,189,248,.18));
+  box-shadow: 0 0 9px rgba(56,189,248,.32);
+}
+
+input[type='range']::-moz-range-track {
+  height: 3px;
+  border: 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgba(56,189,248,.88), rgba(56,189,248,.18));
+  box-shadow: 0 0 9px rgba(56,189,248,.32);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  width: 13px;
+  height: 13px;
+  margin-top: -5px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 2px solid #b9efff;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 5px #38bdf8, 0 0 14px rgba(56,189,248,.78);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+input[type='range']::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #b9efff;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 5px #38bdf8, 0 0 14px rgba(56,189,248,.78);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+input[type='range']:hover::-webkit-slider-thumb { transform: scale(1.16); box-shadow: 0 0 8px #38bdf8, 0 0 18px rgba(56,189,248,.9); }
+input[type='range']:hover::-moz-range-thumb { transform: scale(1.16); box-shadow: 0 0 8px #38bdf8, 0 0 18px rgba(56,189,248,.9); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
 @keyframes status-pulse {
   50% {
     opacity: 0.48;

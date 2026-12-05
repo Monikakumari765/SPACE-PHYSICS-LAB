@@ -58,7 +58,7 @@ function PhysicsTabs({ telemetry, equations, solver, constants }) {
   );
 
   return (
-    <aside className="mission-telemetry-drawer physics-tabs-drawer">
+    <aside className="mission-telemetry-drawer physics-tabs-drawer hud-panel">
       <div
         className="physics-primary-tabs"
         role="tablist"
@@ -310,7 +310,7 @@ function SatellitesPage() {
   return (
     <div className="satellite-page">
       <div className="satellite-visualization">
-        <div className="telemetry-panel">
+        <div className="telemetry-panel hud-panel">
           <h3>Live Orbital Telemetry (SGP4)</h3>
           <label className="satellite-group-select">
             Satellite group
@@ -505,7 +505,7 @@ function SatellitesPage() {
           </Canvas>
         </div>
       </div>
-      <section className="ground-track-card" aria-labelledby="ground-track-title">
+      <section className="ground-track-card hud-panel" aria-labelledby="ground-track-title">
         <div className="ground-track-heading">
           <div>
             <h3 id="ground-track-title">2D Ground Track</h3>
@@ -1514,7 +1514,7 @@ function PlasmaPage() {
   return (
     <main className="visualization-page mission-page plasma-page">
       <div className="canvas-page">
-        <div className="telemetry-panel plasma-controls">
+        <div className="telemetry-panel plasma-controls hud-panel">
           <h3>Solar Wind Van Allen Magnetic Bottle</h3>
           <label>
             <span>Particle Energy: {energy.toFixed(2)} keV</span>
@@ -1726,20 +1726,16 @@ function PlasmaPage() {
 
 function Navbar({ apiStatus }) {
   const location = useLocation();
-  const linkStyle = (path) => ({
-    color: location.pathname === path ? "#0f172a" : "#e2e8f0",
-    background: location.pathname === path ? "#38bdf8" : "transparent",
-  });
 
   return (
     <nav className="navbar" aria-label="Space physics simulations">
       <div className="navbar-brand">
         Deep-Space Physics &amp; Orbital Telemetry Lab
       </div>
-      <Link to="/" style={linkStyle("/")}>1. Live Satellites</Link>
-      <Link to="/blackhole" style={linkStyle("/blackhole")}>2. Black Hole Lensing</Link>
-      <Link to="/three-body" style={linkStyle("/three-body")}>3. 3-Body &amp; Lagrange</Link>
-      <Link to="/plasma" style={linkStyle("/plasma")}>4. Space Plasma</Link>
+      <Link className={location.pathname === "/" ? "active" : ""} to="/">1. Live Satellites</Link>
+      <Link className={location.pathname === "/blackhole" ? "active" : ""} to="/blackhole">2. Black Hole Lensing</Link>
+      <Link className={location.pathname === "/three-body" ? "active" : ""} to="/three-body">3. 3-Body &amp; Lagrange</Link>
+      <Link className={location.pathname === "/plasma" ? "active" : ""} to="/plasma">4. Space Plasma</Link>
       <span
         className={`api-status api-status-${apiStatus}`}
         role="status"

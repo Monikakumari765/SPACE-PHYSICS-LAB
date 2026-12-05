@@ -1,26 +1,28 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap');
+
 :root {
-  font-family: "Avenir Next", Avenir, Inter, ui-sans-serif, system-ui, sans-serif;
+  font-family: 'Space Grotesk', sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-weight: 400;
-  color: #e2e8f0;
-  background: #030712;
+  color: #dbe7f5;
+  background: #03060f;
   font-variant-numeric: tabular-nums;
-  --space-bg: #030712;
-  --space-glass: rgba(15, 23, 42, 0.72);
-  --space-glass-heavy: rgba(8, 15, 30, 0.9);
-  --space-border: rgba(56, 189, 248, 0.25);
+  --space-bg: #03060f;
+  --space-glass: rgba(9, 14, 28, 0.78);
+  --space-glass-heavy: rgba(6, 10, 22, 0.94);
+  --space-border: rgba(56, 189, 248, 0.22);
   --space-cyan: #38bdf8;
+  --space-amber: #f59e0b;
+  --space-emerald: #10b981;
   --space-indigo: #818cf8;
   --space-muted: #94a3b8;
-  --space-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --space-mono: 'JetBrains Mono', monospace;
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 html {
   min-width: 320px;
@@ -32,34 +34,30 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  background:
-    radial-gradient(ellipse at 18% 0%, rgba(30, 64, 175, 0.16), transparent 36rem),
-    radial-gradient(ellipse at 86% 12%, rgba(8, 145, 178, 0.1), transparent 34rem),
-    linear-gradient(180deg, #030712 0%, #07101f 55%, #030712 100%);
+  background-color: #03060f;
+  background-image:
+    radial-gradient(ellipse at 18% 0%, rgba(56, 189, 248, 0.12), transparent 38rem),
+    radial-gradient(ellipse at 84% 16%, rgba(245, 158, 11, 0.055), transparent 34rem),
+    radial-gradient(rgba(125, 211, 252, 0.12) 0.65px, transparent 0.8px);
+  background-size: auto, auto, 24px 24px;
+  background-attachment: fixed;
 }
 
-#root {
-  min-height: 100vh;
+#root { min-height: 100vh; }
+
+button, input, select { font: inherit; }
+button, select, input[type='range'] { -webkit-tap-highlight-color: transparent; }
+::selection { color: #f8fafc; background: rgba(56, 189, 248, 0.4); }
+:focus-visible { outline: 2px solid #38bdf8; outline-offset: 3px; }
+
+/* Dense telemetry and equation values use the instrument readout face. */
+output, code, .physics-equation, .api-status, .telemetry-metrics dd,
+.blackhole-metrics dd, .jacobi-telemetry strong, .physics-constants dd,
+.time-dilation-metrics, .plasma-controls output {
+  font-family: var(--space-mono);
+  font-variant-numeric: tabular-nums;
 }
 
-button,
-input,
-select {
-  font: inherit;
-}
-
-button,
-select,
-input[type="range"] {
-  -webkit-tap-highlight-color: transparent;
-}
-
-::selection {
-  color: #f8fafc;
-  background: rgba(14, 165, 233, 0.42);
-}
-
-:focus-visible {
-  outline: 2px solid #7dd3fc;
-  outline-offset: 3px;
+h1, h2, h3, h4, h5, h6, .navbar, .physics-primary-tab, .physics-subtab {
+  font-family: 'Space Grotesk', sans-serif;
 }
