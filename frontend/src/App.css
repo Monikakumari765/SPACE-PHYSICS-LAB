@@ -1273,51 +1273,6 @@ input[type="range"] {
   background: rgb(15 23 42 / 72%) !important;
 }
 
-.api-status {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 8px;
-  margin-left: 6px;
-  padding: 7px 10px;
-  border: 1px solid rgb(148 163 184 / 20%);
-  border-radius: 999px;
-  color: #94a3b8;
-  background: rgb(15 23 42 / 65%);
-  font-family: var(--space-mono, "SFMono-Regular", Consolas, monospace);
-  font-size: 0.65rem;
-  letter-spacing: 0.035em;
-  white-space: nowrap;
-}
-
-.api-status i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #64748b;
-}
-
-.api-status-connected {
-  border-color: rgb(74 222 128 / 28%);
-  color: #bbf7d0;
-}
-
-.api-status-connected i {
-  background: #4ade80;
-  box-shadow: 0 0 12px rgb(74 222 128 / 80%);
-  animation: status-pulse 1.8s ease-in-out infinite;
-}
-
-.api-status-disconnected {
-  border-color: rgb(248 113 113 / 28%);
-  color: #fecaca;
-}
-
-.api-status-disconnected i {
-  background: #f87171;
-  box-shadow: 0 0 9px rgb(248 113 113 / 55%);
-}
-
 /* Deep-space tactical observatory surface system */
 .space-lab {
   color: #dbe7f5;
@@ -1402,9 +1357,6 @@ input[type="range"] {
   background: #38bdf8 !important;
   box-shadow: 0 0 18px rgba(56, 189, 248, 0.24);
 }
-
-.api-status-connected { border-color: rgba(16, 185, 129, 0.34); color: #a7f3d0; }
-.api-status-connected i { background: #10b981; box-shadow: 0 0 12px rgba(16, 185, 129, 0.85); }
 
 .physics-primary-tabs,
 .physics-subtabs {
@@ -1619,7 +1571,6 @@ input[type='range']:hover::-moz-range-thumb { transform: scale(1.16); box-shadow
 .blackhole-metrics dd,
 .jacobi-telemetry strong,
 .time-dilation-metrics,
-.api-status,
 .solar-wind-status,
 .conjunction-alert span {
   font-family: var(--space-mono, "SFMono-Regular", Consolas, monospace);
@@ -2125,12 +2076,6 @@ input[type="range"]::-webkit-slider-thumb {
     font-size: 0.72rem;
   }
 
-  .api-status {
-    margin: 2px 0 0 auto;
-    padding: 6px 8px;
-    font-size: 0.58rem;
-  }
-
   .satellite-page {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
@@ -2201,7 +2146,6 @@ input[type="range"]::-webkit-slider-thumb {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .api-status-connected i,
   .loading-skeleton::after {
     animation: none;
   }
@@ -2648,8 +2592,6 @@ input[type='range']:focus-visible {
 }
 
 .telemetry-card { border-radius: 13px; }
-.api-status-connected { color: #a7f3d0; }
-.api-status-connected i { background: #10b981; box-shadow: 0 0 12px rgba(16, 185, 129, 0.8); }
 
 @media (max-width: 760px) {
   .navbar { min-height: auto; padding: 10px; }
@@ -2972,11 +2914,6 @@ input[type='range']:focus-visible {
   white-space: nowrap;
 }
 
-.api-status {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
 .satellite-page,
 .blackhole-page,
 .three-body-page,
@@ -3113,7 +3050,6 @@ input[type='range']:focus-visible {
   }
 
   .project-tour-trigger { margin-left: auto; }
-  .api-status { margin: 0; font-size: 0.58rem; }
 
   .satellite-page,
   .blackhole-page,
@@ -3121,7 +3057,7 @@ input[type='range']:focus-visible {
   .plasma-page {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
-    padding: 12px 10px 24px;
+    padding: 12px 10px calc(96px + env(safe-area-inset-bottom));
   }
 
   .satellite-page {
@@ -3144,5 +3080,22 @@ input[type='range']:focus-visible {
   .blackhole-page .simulation-chart,
   .three-body-page .simulation-chart {
     min-height: 360px;
+  }
+
+  .ai-copilot-root {
+    right: 12px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .ai-copilot-launcher {
+    width: 48px;
+    min-height: 48px;
+    justify-content: center;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .ai-copilot-launcher-label {
+    display: none;
   }
 }

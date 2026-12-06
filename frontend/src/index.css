@@ -68,7 +68,7 @@ button, select, input[type='range'] { -webkit-tap-highlight-color: transparent; 
 :focus-visible { outline: 2px solid #38bdf8; outline-offset: 3px; }
 
 /* Dense telemetry and equation values use the instrument readout face. */
-output, code, .physics-equation, .api-status, .telemetry-metrics dd,
+output, code, .physics-equation, .telemetry-metrics dd,
 .blackhole-metrics dd, .jacobi-telemetry strong, .physics-constants dd,
 .time-dilation-metrics, .plasma-controls output {
   font-family: var(--space-mono);

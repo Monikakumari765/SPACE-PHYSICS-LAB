@@ -9,7 +9,6 @@ import "./App.css";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 const API = API_BASE_URL.replace(/\/+$/, "");
-const API_HEALTH_URL = `${API}/health`;
 const PLASMA_PARTICLE_COLORS = ["#a855f7", "#38bdf8", "#a855f7", "#38bdf8", "#a855f7"];
 let speechRequestId = 0;
 const DatabaseContext = createContext({
@@ -552,10 +551,12 @@ function AICoPilot({ page, telemetry }) {
       <button
         className={`ai-copilot-launcher${open ? " open" : ""}`}
         type="button"
+        aria-label={open ? "Close AI Physics Co-Pilot" : "Open AI Physics Co-Pilot"}
         aria-expanded={open}
         onClick={() => setDrawerOpen(!open)}
       >
-        <span aria-hidden="true">✨</span> AI Physics Co-Pilot
+        <span aria-hidden="true">✨</span>
+        <span className="ai-copilot-launcher-label">AI Physics Co-Pilot</span>
       </button>
     </div>,
     document.body,
@@ -2207,7 +2208,7 @@ function PlasmaPage() {
   );
 }
 
-function Navbar({ apiStatus }) {
+function Navbar() {
   const location = useLocation();
   const [guideOpen, setGuideOpen] = useState(false);
   const openProjectTour = () => setGuideOpen(true);
@@ -2229,19 +2230,6 @@ function Navbar({ apiStatus }) {
       <button className="quick-guide-trigger project-tour-trigger" type="button" onClick={openProjectTour} aria-label="Open project tour">
         <CircleHelp size={16} aria-hidden="true" /><span>Tour</span>
       </button>
-      <span
-        className={`api-status api-status-${apiStatus}`}
-        role="status"
-        aria-live="polite"
-        title={`FastAPI at port 8000: ${apiStatus}`}
-      >
-        <i aria-hidden="true" />
-        {apiStatus === "connected"
-          ? "API + DB ONLINE · 8000"
-          : apiStatus === "disconnected"
-            ? "API + DB OFFLINE · 8000"
-            : "CHECKING API + DB · 8000"}
-      </span>
     </nav>
     {guideOpen && <QuickGuide onClose={() => setGuideOpen(false)} onStartVoice={startVoiceOverview} />}
     </>
@@ -2249,7 +2237,6 @@ function Navbar({ apiStatus }) {
 }
 
 export default function App() {
-  const [apiStatus, setApiStatus] = useState("checking");
   const [chatHistory, setChatHistory] = useState([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
   const [toast, setToast] = useState("");
@@ -2278,26 +2265,12 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    const checkApi = () => {
-      axios
-        .get(API_HEALTH_URL, { timeout: 2500 })
-        .then((response) => {
-          if (active) setApiStatus(response.data?.status === "online" && response.data?.database === "connected" ? "connected" : "disconnected");
-        })
-        .catch(() => {
-          if (active) setApiStatus("disconnected");
-        });
-    };
-
-    checkApi();
     axios.get(`${API}/ai/history`, { timeout: 5000 })
       .then((response) => { if (active) setChatHistory(response.data.messages ?? []); })
       .catch(() => {})
       .finally(() => { if (active) setHistoryLoaded(true); });
-    const intervalId = window.setInterval(checkApi, 15_000);
     return () => {
       active = false;
-      window.clearInterval(intervalId);
     };
   }, []);
 
@@ -2314,7 +2287,7 @@ export default function App() {
     <BrowserRouter>
       <div className="space-lab">
         <DatabaseContext.Provider value={databaseContext}>
-          <Navbar apiStatus={apiStatus} />
+          <Navbar />
           <Routes>
             <Route path="/" element={<SatellitesPage />} />
             <Route path="/blackhole" element={<BlackHolePage />} />
