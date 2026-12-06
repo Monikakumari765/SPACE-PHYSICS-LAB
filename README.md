@@ -249,14 +249,14 @@ When Vercel Postgres is connected, the backend uses `POSTGRES_URL_NON_POOLING`
 or `POSTGRES_URL` if `DATABASE_URL` is not set.
 The backend root URL returns a small service status response. Verify the API
 and database at `https://<backend-domain>/api/health`; it should return HTTP
-200 with `"database": "connected"`. Vercel Functions cannot use the local
-SQLite file for durable storage, so configure `DATABASE_URL` before using
-chat-history persistence. If a route returns
-`FUNCTION_INVOCATION_FAILED`, inspect the backend project's **Runtime Logs**
-for the startup or database exception. The backend accepts provider URLs
-starting with `postgres://`; if schema initialization fails, the API logs the
-SQLAlchemy traceback and stays up, while `/api/health` reports a database error
-until `DATABASE_URL` is reachable.
+200 with `"database": "connected"`. If no PostgreSQL URL is set, Vercel uses
+SQLite at `/tmp/aether.db` as a writable demo fallback. That storage is
+ephemeral; configure PostgreSQL for durable chat-history persistence. If a
+route returns `FUNCTION_INVOCATION_FAILED`, inspect the backend project's
+**Runtime Logs** for the startup or database exception. The backend accepts
+provider URLs starting with `postgres://`. If schema initialization fails, the
+API logs the SQLAlchemy traceback and stays up, while `/api/health` reports a
+database error until the configured URL is reachable.
 
 ## API reference
 
