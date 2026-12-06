@@ -324,10 +324,13 @@ Use the supplied active page and live telemetry as the source of truth. Explain 
 
 frontend_origins = [
     "http://localhost:5173",
+    "http://127.0.0.1:5173",
     "https://vercel.app",
-    "https://frontend-f4jj.vercel.app",
-    "https://frontend-f4jj-vsue5peqp-monika-kumari-s-projects1.vercel.app",
+    "https://vercel.app",
+    "https://vercel.app",
 ]
+
+
 configured_frontend_origins = [
     origin.strip().rstrip("/")
     for origin in os.getenv("FRONTEND_ORIGINS", "").split(",")

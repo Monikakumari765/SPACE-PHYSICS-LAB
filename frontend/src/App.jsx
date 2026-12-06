@@ -99,7 +99,7 @@ function stopSpeaking() {
 
 function getApiErrorMessage(context, error) {
   if (axios.isAxiosError(error) && !error.response) {
-    return `Can't reach the FastAPI server at ${API}. Check that the API URL is reachable and its CORS settings allow this frontend.`;
+    return `Can't reach the FastAPI server at ${API_BASE_URL}. Check that the API URL is reachable and its CORS settings allow this frontend.`;
   }
 
   const detail = error?.response?.data?.detail;

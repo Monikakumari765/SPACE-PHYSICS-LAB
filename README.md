@@ -152,9 +152,10 @@ Browser: React + Vite (localhost:5173)
        └─ Solar-wind energy      ← NOAA SWPC
 ```
 
-The frontend reads its API base URL from `VITE_API_URL` (defaulting to
-`http://localhost:8000/api` for local development). FastAPI allows the local
-Vite origin and the deployed Vercel frontend origins through CORS.
+The frontend reads its API base URL from `VITE_API_URL`, defaulting to
+`http://localhost:8000/api` for local development. Set `VITE_API_URL` to the
+deployed backend URL on Vercel. FastAPI allows the local Vite origin and the
+deployed Vercel frontend origins through CORS.
 
 ## Local installation and run
 
@@ -195,6 +196,13 @@ Open a second terminal from the project root:
 ```bash
 cd frontend
 npm ci
+```
+
+For local development, the default API URL points to FastAPI on port `8000`.
+To use a different backend, set `VITE_API_URL` first; the deployed URL is in
+`frontend/.env.example`. Then run:
+
+```bash
 npm run dev -- --host localhost
 ```
 
