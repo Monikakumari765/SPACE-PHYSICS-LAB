@@ -1,4 +1,5 @@
 import json
+import logging
 import math
 import os
 import re
@@ -19,6 +20,7 @@ from pydantic import BaseModel, Field
 from scipy.integrate import solve_ivp
 from scipy.optimize import brentq
 from sgp4.api import Satrec, jday
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -31,7 +33,12 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(bind=engine)
+    try:
+        Base.metadata.create_all(bind=engine)
+    except SQLAlchemyError:
+        logging.getLogger(__name__).exception(
+            "Database initialization failed; starting API with database-backed routes unavailable."
+        )
     yield
 
 

@@ -251,7 +251,10 @@ and database at `https://<backend-domain>/api/health`; it should return HTTP
 SQLite file for durable storage, so configure `DATABASE_URL` before using
 chat-history persistence. If a route returns
 `FUNCTION_INVOCATION_FAILED`, inspect the backend project's **Runtime Logs**
-for the startup or database exception.
+for the startup or database exception. The backend accepts provider URLs
+starting with `postgres://`; if schema initialization fails, the API logs the
+SQLAlchemy traceback and stays up, while `/api/health` reports a database error
+until `DATABASE_URL` is reachable.
 
 ## API reference
 

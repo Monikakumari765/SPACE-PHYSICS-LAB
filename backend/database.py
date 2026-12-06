@@ -13,6 +13,8 @@ load_dotenv(BACKEND_DIR / ".env")
 DATABASE_URL = (os.getenv("DATABASE_URL") or "sqlite:///./space_physics.db").strip()
 if not DATABASE_URL:
     DATABASE_URL = "sqlite:///./space_physics.db"
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql://" + DATABASE_URL.removeprefix("postgres://")
 engine_options = {"pool_pre_ping": True}
 if DATABASE_URL.startswith("sqlite"):
     engine_options["connect_args"] = {"check_same_thread": False}
