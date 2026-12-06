@@ -2,38 +2,44 @@
 
 :root {
   font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(18px, calc(16px + 0.45vw), 22px);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-weight: 400;
-  color: #dbe7f5;
+  color: #f1f5f9;
   background: #03060f;
   font-variant-numeric: tabular-nums;
   --space-bg: #03060f;
-  --space-glass: rgba(9, 14, 28, 0.78);
+  --space-glass: rgba(15, 23, 42, 0.72);
   --space-glass-heavy: rgba(6, 10, 22, 0.94);
-  --space-border: rgba(56, 189, 248, 0.22);
+  --space-border: rgba(56, 189, 248, 0.25);
   --space-cyan: #38bdf8;
   --space-amber: #f59e0b;
   --space-emerald: #10b981;
   --space-indigo: #818cf8;
-  --space-muted: #94a3b8;
+  --space-muted: #cbd5e1;
   --space-mono: 'JetBrains Mono', monospace;
 }
 
 * { box-sizing: border-box; }
 
 html {
-  min-width: 320px;
+  min-width: min(320px, 100vw);
   min-height: 100%;
   background: var(--space-bg);
+  font-size: clamp(18px, calc(16px + 0.45vw), 22px);
 }
 
 body {
-  min-width: 320px;
+  min-width: min(320px, 100vw);
   min-height: 100vh;
   margin: 0;
+  color: #f1f5f9;
+  font-size: 1rem;
+  line-height: 1.55;
+  letter-spacing: 0.012em;
   background-color: #03060f;
   background-image:
     radial-gradient(ellipse at 48% -18%, rgba(76, 29, 149, 0.2), transparent 42rem),
@@ -50,6 +56,17 @@ body {
 }
 
 #root { min-height: 100vh; }
+
+/* Give the instrument deck a little room to breathe beneath the fixed-height nav. */
+.space-lab {
+  min-height: 100vh;
+  width: 100%;
+}
+
+.navbar {
+  height: 56px;
+  min-height: 56px;
+}
 
 button, input, select { font: inherit; }
 button, select, input[type='range'] { -webkit-tap-highlight-color: transparent; }

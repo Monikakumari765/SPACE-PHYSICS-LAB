@@ -1,8 +1,8 @@
 .space-lab {
   min-height: 100vh;
   color: #f8fafc;
-  background: #020617;
-  font-family: sans-serif;
+  background: transparent;
+  font-family: 'Space Grotesk', sans-serif;
 }
 
 .navbar {
@@ -180,65 +180,12 @@
 .plasma-orbit-legend span { display: flex; align-items: center; gap: 8px; }
 .plasma-legend-line { display: inline-block; width: 25px; border-top: 2px solid; }
 .plasma-legend-line.active { height: 2px; border: 0; background: linear-gradient(90deg, #a855f7 0 50%, #38bdf8 50%); box-shadow: 0 0 7px rgba(168, 85, 247, 0.55), 0 0 7px rgba(56, 189, 248, 0.45); }
-.plasma-legend-line.frozen { border-color: #f59e0b; border-top-style: dashed; box-shadow: 0 0 7px rgba(245, 158, 11, 0.45); }
-
-/* Friendly explanations and the in-app field guide */
-.what-am-i-looking-at {
-  grid-area: intro;
-  grid-column: 1 / -1;
-  padding: 15px 19px 16px;
-  border-color: rgba(56, 189, 248, 0.2) !important;
-  background: linear-gradient(110deg, rgba(9, 20, 38, 0.9), rgba(9, 14, 28, 0.76)) !important;
-}
-
-.what-am-i-looking-at h2 {
-  margin: 3px 0 5px;
-  color: #e0f2fe;
-  font-size: 1rem;
-  letter-spacing: -0.02em;
-}
-
-.what-am-i-looking-at p {
-  max-width: 1000px;
-  margin: 0;
-  color: #b6c5d8;
-  font-size: 0.88rem;
-  line-height: 1.55;
-}
+/* In-app field guide */
 
 .education-kicker {
   color: #38bdf8;
   font: 600 0.62rem var(--space-mono, monospace);
   letter-spacing: 0.13em;
-}
-
-.satellite-page {
-  grid-template-areas: "intro intro intro" "controls stage telemetry" ". ground ground";
-}
-
-.blackhole-page {
-  grid-template-areas:
-    "intro intro intro"
-    "title title title"
-    "controls stage drawer"
-    "notice stage drawer"
-    "legend stage drawer";
-}
-
-.three-body-page {
-  grid-template-areas:
-    "intro intro intro"
-    "title title title"
-    "mass stage drawer"
-    "preset stage drawer"
-    "fine stage drawer"
-    "actions stage drawer"
-    "notice stage drawer"
-    "legend stage drawer";
-}
-
-.plasma-page {
-  grid-template-areas: "intro intro intro" "controls stage drawer";
 }
 
 .quick-guide-trigger {
@@ -311,55 +258,25 @@
 .guide-system-note, .guide-experiments { margin-top: 10px; }
 .guide-experiments ol { display: grid; gap: 5px; margin: 7px 0 0; padding-left: 19px; }
 
-.info-tooltip {
-  position: relative;
-  display: inline-grid;
-  width: 1.15em;
-  height: 1.15em;
-  place-items: center;
-  margin-left: 0.25em;
-  border: 1px solid rgba(125, 211, 252, 0.42);
-  border-radius: 50%;
-  color: #7dd3fc;
-  font: 600 0.76em/1 'Space Grotesk', sans-serif;
-  vertical-align: 0.08em;
-  cursor: help;
+.tour-voice-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 17px;
+  padding: 10px 15px;
+  border: 1px solid rgba(16, 185, 129, 0.6);
+  border-radius: 999px;
+  color: #d1fae5;
+  background: rgba(16, 185, 129, 0.12);
+  font: 600 0.84rem 'Space Grotesk', sans-serif;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
 }
+.tour-voice-button:hover { transform: translateY(-1px); background: rgba(16, 185, 129, 0.2); box-shadow: 0 0 20px rgba(16, 185, 129, 0.18); }
 
-.info-tooltip::after {
-  position: absolute;
-  z-index: 40;
-  bottom: calc(100% + 9px);
-  left: 50%;
-  width: max-content;
-  max-width: min(260px, 72vw);
-  padding: 8px 10px;
-  border: 1px solid rgba(56, 189, 248, 0.28);
-  border-radius: 8px;
-  color: #e0f2fe;
-  background: rgba(3, 9, 21, 0.98);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
-  content: attr(data-tooltip);
-  font: 400 0.76rem/1.45 'Space Grotesk', sans-serif;
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(-50%, 4px);
-  transition: opacity 150ms ease, transform 150ms ease;
-}
-
-.info-tooltip:hover::after, .info-tooltip:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
 .mission-telemetry-drawer, .blackhole-controls { overflow: visible; }
 
-@media (max-width: 1050px) {
-  .satellite-page { grid-template-areas: "intro intro" "controls stage" "telemetry stage" "ground ground"; }
-  .blackhole-page { grid-template-areas: "intro intro" "title title" "controls stage" "notice stage" "legend stage" "drawer stage"; }
-  .three-body-page { grid-template-areas: "intro intro" "title title" "mass stage" "preset stage" "fine stage" "actions stage" "notice stage" "legend stage" "drawer stage"; }
-  .plasma-page { grid-template-areas: "intro intro" "controls stage" "drawer stage"; }
-}
-
 @media (max-width: 760px) {
-  .satellite-page { grid-template-areas: "intro" "controls" "stage" "telemetry" "ground"; }
-  .mission-page .what-am-i-looking-at { grid-area: auto; grid-column: 1; }
   .guide-simulations { grid-template-columns: minmax(0, 1fr); }
   .quick-guide { max-height: 92vh; }
   .quick-guide-trigger { padding: 7px 9px; font-size: 0.7rem; }
@@ -425,6 +342,33 @@ input[type='range']:focus-visible {
   .physics-primary-panel,
   .physics-subpanel {
     animation: none;
+  }
+}
+
+/* Concise page introductions keep each control column easy to scan. */
+.page-subtitle {
+  margin: -5px 0 14px;
+  color: #9aacc2;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+@media (min-width: 1211px) {
+  .satellite-page,
+  .blackhole-page,
+  .three-body-page,
+  .plasma-page {
+    grid-template-columns: minmax(210px, 16vw) minmax(60vw, 1fr) minmax(210px, 16vw);
+    column-gap: 16px;
+    row-gap: 16px;
+  }
+
+  .satellite-canvas,
+  .plasma-page .plasma-canvas,
+  .blackhole-page .simulation-chart,
+  .three-body-page .simulation-chart {
+    width: 100%;
+    min-width: 60vw;
   }
 }
 
@@ -2598,18 +2542,6 @@ input[type='range']:focus-visible {
   content: '';
 }
 
-.what-am-i-looking-at {
-  padding: 17px 21px 18px;
-  border-color: rgba(56, 189, 248, 0.18) !important;
-  background:
-    radial-gradient(ellipse at 100% 0%, rgba(30, 27, 75, 0.28), transparent 34rem),
-    linear-gradient(105deg, rgba(8, 18, 36, 0.94), rgba(7, 12, 26, 0.74)) !important;
-  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255,255,255,0.035);
-}
-
-.what-am-i-looking-at h2 { font-size: 1.08rem; }
-.what-am-i-looking-at p { max-width: 1100px; color: #c1cede; font-size: 0.9rem; }
-
 .telemetry-panel,
 .telemetry-card,
 .ground-track-card,
@@ -2723,7 +2655,6 @@ input[type='range']:focus-visible {
   .navbar { min-height: auto; padding: 10px; }
   .navbar-brand { flex-basis: 100%; }
   .mission-page, .satellite-page { gap: 11px; padding: 12px 10px 22px; }
-  .what-am-i-looking-at { padding: 14px 15px; }
   .blackhole-slider, .orbit-finetune-controls label, .plasma-controls label { padding: 8px; }
 }
 
@@ -2854,6 +2785,7 @@ input[type='range']:focus-visible {
 
 .ai-copilot-input {
   display: flex;
+  align-items: center;
   gap: 8px;
   padding: 11px 12px;
   border-top: 1px solid rgba(125, 211, 252, 0.12);
@@ -2864,7 +2796,34 @@ input[type='range']:focus-visible {
 .ai-copilot-input input::placeholder { color: #70849b; }
 .ai-copilot-input input:focus { border-color: rgba(56,189,248,.58); box-shadow: 0 0 0 3px rgba(56,189,248,.08); }
 .ai-copilot-input button { width: 39px; flex: 0 0 39px; border: 1px solid rgba(103,232,249,.3); border-radius: 10px; color: #e0fcff; background: linear-gradient(135deg, #0891b2, #4f46e5); font-size: 1.25rem; cursor: pointer; }
+.ai-copilot-input .ai-composer-mic { display: grid; width: 39px; height: 39px; flex: 0 0 39px; place-items: center; padding: 0; border: 1px solid rgba(125, 211, 252, .2); border-radius: 50%; color: #a9c4d8; background: rgba(11, 21, 39, .82); font-size: 1rem; }
+.ai-copilot-input .ai-speech-pause-toggle { width: 36px; height: 36px; min-height: 36px; flex: 0 0 36px; padding: 0; font-size: 1rem; }
+.ai-copilot-input .ai-composer-mic:hover { border-color: rgba(103, 232, 249, .4); color: #dffaff; background: rgba(8, 47, 73, .62); }
+.ai-copilot-input .ai-composer-mic.listening { border-color: rgba(244, 63, 94, .6); color: #fda4af; background: rgba(136, 19, 55, .28); animation: mic-pulse 1.15s ease-in-out infinite; }
 .ai-copilot-input button:disabled { opacity: .38; cursor: not-allowed; }
+
+.database-toast {
+  position: fixed;
+  z-index: 120;
+  right: 24px;
+  bottom: 24px;
+  max-width: min(380px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border: 1px solid rgba(16, 185, 129, .42);
+  border-radius: 11px;
+  color: #d1fae5;
+  background: rgba(5, 24, 22, .96);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .4), 0 0 20px rgba(16, 185, 129, .12);
+  font-size: .78rem;
+  animation: fadeSlideIn 180ms ease both;
+}
+
+.ai-clear-history { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 7px; color: #71879c; background: transparent; cursor: pointer; }
+.ai-clear-history:hover { border-color: rgba(244, 63, 94, .22); color: #fda4af; background: rgba(244, 63, 94, .07); }
+
+@media (max-width: 760px) {
+  .database-toast { right: 12px; bottom: 78px; }
+}
 
 @media (max-width: 600px) {
   .ai-copilot-root { right: 12px; bottom: 12px; }
@@ -2890,6 +2849,40 @@ input[type='range']:focus-visible {
 .ai-copilot-heading { display: grid; min-width: 0; gap: 3px; }
 .ai-copilot-heading strong { color: #f0fdff; font-size: .88rem; }
 .ai-copilot-heading span { color: #8fa8be; font: 400 .59rem var(--space-mono, monospace); }
+.ai-voice-mute-toggle {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(125, 211, 252, 0.12);
+  border-radius: 8px;
+  color: #8fa8be;
+  background: rgba(15, 23, 42, 0.28);
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease;
+}
+.ai-voice-mute-toggle:hover,
+.ai-voice-mute-toggle[aria-pressed="true"] { border-color: rgba(56, 189, 248, 0.28); color: #a5f3fc; background: rgba(8, 145, 178, 0.12); }
+
+.ai-speech-pause-toggle {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(125, 211, 252, 0.14);
+  border-radius: 8px;
+  color: #a8c6d9;
+  background: rgba(15, 23, 42, 0.34);
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background 140ms ease, opacity 140ms ease;
+}
+.ai-speech-pause-toggle:hover:not(:disabled) { border-color: rgba(56, 189, 248, 0.35); color: #e0faff; background: rgba(8, 47, 73, 0.55); }
+.ai-speech-pause-toggle.paused { border-color: rgba(245, 158, 11, 0.34); color: #fcd34d; background: rgba(120, 53, 15, 0.2); }
+.ai-speech-pause-toggle:disabled { opacity: 0.45; cursor: default; }
 
 .ai-copilot-voice-controls {
   display: flex;
@@ -2898,24 +2891,6 @@ input[type='range']:focus-visible {
   margin-top: 11px;
 }
 
-.ai-voice-control {
-  min-height: 28px;
-  padding: 5px 8px;
-  border: 1px solid rgba(125, 211, 252, 0.17);
-  border-radius: 7px;
-  color: #b7c9dc;
-  background: rgba(11, 21, 39, 0.82);
-  font: 600 .59rem/1.2 'Space Grotesk', sans-serif;
-  cursor: pointer;
-  transition: color 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
-}
-
-.ai-voice-control:hover { border-color: rgba(103, 232, 249, .38); color: #e0faff; background: rgba(8, 47, 73, .62); }
-.ai-voice-control.enabled { border-color: rgba(16, 185, 129, .43); color: #a7f3d0; background: rgba(6, 78, 59, .26); box-shadow: 0 0 12px rgba(16, 185, 129, .1); }
-.ai-voice-control.mic.listening { border-color: rgba(244, 63, 94, .6); color: #fda4af; background: rgba(136, 19, 55, .28); animation: mic-pulse 1.15s ease-in-out infinite; }
-.ai-voice-control.stop { color: #fda4af; border-color: rgba(244, 63, 94, .19); }
-.ai-voice-control:focus-visible { outline: 2px solid #67e8f9; outline-offset: 2px; }
-
 .ai-speech-error {
   margin: 8px 1px 0;
   color: #fda4af;
@@ -2923,10 +2898,371 @@ input[type='range']:focus-visible {
   line-height: 1.4;
 }
 
+.ai-language-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 3px 7px;
+  border: 1px solid rgba(125, 211, 252, 0.17);
+  border-radius: 8px;
+  color: #8fa8be;
+  background: rgba(11, 21, 39, 0.82);
+  font-size: .62rem;
+}
+
+.ai-language-picker select {
+  max-width: 78px;
+  border: 0;
+  outline: 0;
+  color: #d6f5ff;
+  background: transparent;
+  font: 600 .61rem 'Space Grotesk', sans-serif;
+  cursor: pointer;
+}
+
+.ai-language-picker option { color: #e2e8f0; background: #0b1425; }
+.ai-copilot-message.action { align-self: center; border-color: rgba(245, 158, 11, .27); border-radius: 9px; background: rgba(120, 53, 15, .15); }
+.ai-copilot-message.action p { color: #fcd68a; font-size: .69rem; }
+
 @keyframes mic-pulse {
   50% { box-shadow: 0 0 14px rgba(244, 63, 94, .2); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ai-voice-control.mic.listening { animation: none; }
+  .ai-copilot-input .ai-composer-mic.listening { animation: none; }
+}
+
+/* Minimal mission-deck navigation and visualization-first page grids. */
+.navbar {
+  height: 56px;
+  min-height: 56px;
+  flex-wrap: nowrap;
+  gap: 16px;
+  padding: 0 clamp(16px, 2vw, 30px);
+}
+
+.navbar-brand {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 7px 12px 7px 28px;
+  font-size: 0.84rem;
+}
+
+.navbar-simulation-links {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.navbar-simulation-links a {
+  white-space: nowrap;
+  transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.project-tour-trigger {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 11px;
+  white-space: nowrap;
+}
+
+.api-status {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.satellite-page,
+.blackhole-page,
+.three-body-page,
+.plasma-page {
+  width: 100%;
+  max-width: none;
+  grid-template-columns: minmax(210px, 16vw) minmax(60vw, 1fr) minmax(210px, 16vw);
+  gap: 16px;
+  padding: 16px;
+}
+
+.satellite-page .telemetry-panel,
+.satellite-page .physics-tabs-drawer,
+.satellite-page .ground-track-card,
+.mission-page > .blackhole-controls,
+.mission-page > .mass-system-select,
+.mission-page > .preset-controls,
+.mission-page > .orbit-finetune,
+.mission-page > .physics-tabs-drawer,
+.mission-page > .plasma-controls {
+  padding: 20px;
+}
+
+.satellite-page {
+  grid-template-areas: "controls stage telemetry" ". ground ground";
+}
+
+.blackhole-page {
+  grid-template-areas:
+    "title title title"
+    "controls stage drawer"
+    "actions stage drawer"
+    "notice stage drawer"
+    "legend stage drawer";
+}
+
+.three-body-page {
+  grid-template-areas:
+    "title title title"
+    "mass stage drawer"
+    "preset stage drawer"
+    "fine stage drawer"
+    "actions stage drawer"
+    "notice stage drawer"
+    "legend stage drawer";
+}
+
+.plasma-page {
+  grid-template-areas: "controls stage drawer";
+}
+
+.satellite-canvas,
+.plasma-page .plasma-canvas,
+.blackhole-page .simulation-chart,
+.three-body-page .simulation-chart {
+  min-width: 0;
+  min-height: min(68vh, 640px);
+}
+
+@media (max-width: 1210px) {
+  .satellite-page,
+  .blackhole-page,
+  .three-body-page,
+  .plasma-page {
+    grid-template-columns: minmax(250px, 30vw) minmax(0, 1fr);
+  }
+
+  .satellite-page {
+    grid-template-areas:
+      "controls stage"
+      "telemetry stage"
+      "ground ground";
+  }
+
+  .satellite-page .physics-tabs-drawer { grid-area: telemetry; }
+  .satellite-page .ground-track-card { grid-column: 1 / -1; }
+
+  .blackhole-page {
+    grid-template-areas:
+      "title title"
+      "controls stage"
+      "actions stage"
+      "notice stage"
+      "legend stage"
+      "drawer stage";
+  }
+
+  .three-body-page {
+    grid-template-areas:
+      "title title"
+      "mass stage"
+      "preset stage"
+      "fine stage"
+      "actions stage"
+      "notice stage"
+      "legend stage"
+      "drawer stage";
+  }
+
+  .plasma-page {
+    grid-template-areas:
+      "controls stage"
+      "drawer stage";
+  }
+}
+
+@media (max-width: 760px) {
+  .navbar {
+    height: auto;
+    min-height: 56px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 7px;
+    padding: 8px 12px;
+  }
+
+  .navbar-brand {
+    flex: 0 0 auto;
+    width: auto;
+    margin: 0;
+  }
+
+  .navbar-simulation-links {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+
+  .navbar-simulation-links a {
+    flex: 0 0 auto;
+    padding: 7px 9px;
+    font-size: 0.7rem;
+  }
+
+  .project-tour-trigger { margin-left: auto; }
+  .api-status { margin: 0; font-size: 0.58rem; }
+
+  .satellite-page,
+  .blackhole-page,
+  .three-body-page,
+  .plasma-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px 10px 24px;
+  }
+
+  .satellite-page {
+    grid-template-areas: "controls" "stage" "telemetry" "ground";
+  }
+
+  .blackhole-page,
+  .three-body-page,
+  .plasma-page {
+    grid-template-areas: none;
+  }
+
+  .mission-page > * {
+    grid-area: auto !important;
+    grid-row: auto !important;
+  }
+
+  .satellite-canvas,
+  .plasma-page .plasma-canvas,
+  .blackhole-page .simulation-chart,
+  .three-body-page .simulation-chart {
+    min-height: 360px;
+  }
+}
+
+/* Responsive type scale with high-contrast, comfortable reading defaults. */
+.space-lab {
+  color: #f1f5f9;
+  font-size: 1rem;
+  line-height: 1.55;
+  letter-spacing: 0.012em;
+}
+
+.space-lab :is(
+  p,
+  label,
+  button,
+  input,
+  select,
+  textarea,
+  dt,
+  dd,
+  small,
+  span,
+  code,
+  output,
+  time,
+  li,
+  a,
+  summary,
+  .api-status,
+  .education-kicker,
+  .physics-equation,
+  .telemetry-caption,
+  .loading-indicator,
+  .plasma-orbit-legend,
+  .ground-track-axis-labels,
+  .solar-wind-status,
+  .jacobi-telemetry,
+  .time-dilation-metrics,
+  .physics-constants,
+  .blackhole-metrics,
+  .telemetry-metrics
+) {
+  color: #f1f5f9;
+  font-size: clamp(1rem, 0.95rem + 0.1vw, 1.05rem) !important;
+  line-height: 1.5;
+  letter-spacing: 0.012em;
+}
+
+.space-lab :is(button, input, select, textarea) {
+  font-size: clamp(1rem, 0.95rem + 0.1vw, 1.05rem) !important;
+}
+
+.space-lab input::placeholder,
+.space-lab textarea::placeholder {
+  color: #cbd5e1;
+  opacity: 1;
+}
+
+.space-lab :is(h1, h2, h3, h4, h5, h6) {
+  max-width: 100%;
+  color: #f8fafc;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.space-lab h1 { font-size: clamp(1.7rem, 1.45rem + 0.75vw, 2.3rem) !important; }
+.space-lab h2 { font-size: clamp(1.5rem, 1.3rem + 0.6vw, 2rem) !important; }
+.space-lab h3 { font-size: clamp(1.3rem, 1.12rem + 0.45vw, 1.65rem) !important; }
+.space-lab :is(h4, h5, h6) { font-size: clamp(1.15rem, 1rem + 0.35vw, 1.4rem) !important; }
+
+.space-lab p {
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.space-lab :is(.navbar a, .project-tour-trigger, .api-status, .navbar-brand) {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.space-lab .navbar-brand {
+  font-size: clamp(1.05rem, 1rem + 0.12vw, 1.2rem) !important;
+  letter-spacing: 0.09em;
+}
+
+.page-subtitle {
+  display: block;
+  margin: 0.35em 0 0;
+  color: #e2e8f0;
+  font-size: clamp(1rem, 0.95rem + 0.1vw, 1.05rem) !important;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+.space-lab :is(.lab-action-button, .solar-wind-button, .preset-controls button, .physics-primary-tab, .physics-subtab) {
+  min-height: 46px;
+}
+
+.space-lab .physics-equation {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .space-lab h3 { font-size: clamp(1.3rem, 1.1rem + 1vw, 1.55rem) !important; }
+
+  .space-lab :is(.navbar a, .project-tour-trigger, .api-status) {
+    min-height: 44px;
+  }
+
+  .three-body-page .preset-controls button {
+    flex-basis: 100%;
+  }
+
+  .blackhole-page .blackhole-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

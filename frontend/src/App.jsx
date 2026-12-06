@@ -1,39 +1,53 @@
-import { useEffect, useRef, useState } from "react";
-import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Line, OrbitControls, Sphere, Stars } from "@react-three/drei";
 import axios from "axios";
 import { createPortal } from "react-dom";
+import { CircleHelp, Languages, Mic, Pause, Play, Square, Trash2, Volume2, VolumeX } from "lucide-react";
 import "./App.css";
 
 const API = "http://localhost:8000/api";
-const API_HEALTH_URL = "http://localhost:8000/openapi.json";
+const API_HEALTH_URL = `${API}/health`;
 const PLASMA_PARTICLE_COLORS = ["#a855f7", "#38bdf8", "#a855f7", "#38bdf8", "#a855f7"];
 let speechRequestId = 0;
+const DatabaseContext = createContext({
+  chatHistory: [],
+  historyLoaded: false,
+  clearChatHistory: async () => {},
+  recordChatTurn: () => {},
+});
 
-function selectAssistantVoice(voices) {
-  const englishVoices = voices.filter((voice) => /^en([_-]|$)/i.test(voice.lang));
-  const preferredNames = [
-    "samantha",
-    "victoria",
-    "karen",
-    "moira",
-    "google uk english female",
-    "female",
-  ];
-  for (const preferredName of preferredNames) {
-    const preferredVoice = englishVoices.find((voice) =>
-      voice.name.toLowerCase().includes(preferredName),
+function selectAssistantVoice(voices, language = "en-US") {
+  const languagePreferences = {
+    "en-US": ["samantha", "victoria", "karen", "moira", "google uk english female", "female"],
+    "hi-IN": ["lekha", "google हिन्दी", "google hindi", "hindi female"],
+    "es-ES": ["monica", "paulina", "spanish female"],
+    "fr-FR": ["amelie", "amélie", "audrey", "julie", "virginie", "french female"],
+  };
+  const requestedPrefix = language.split("-")[0].toLowerCase();
+  const languageVoices = voices.filter((voice) =>
+    voice.lang.toLowerCase().startsWith(requestedPrefix),
+  );
+  for (const preferredName of languagePreferences[language] ?? []) {
+    const preferredVoice = languageVoices.find((voice) =>
+      voice.name.toLowerCase().includes(preferredName.toLowerCase()),
     );
     if (preferredVoice) return preferredVoice;
   }
-  return englishVoices.find((voice) => /female|woman/i.test(voice.name))
-    ?? englishVoices.find((voice) => voice.default)
-    ?? englishVoices[0]
+  return languageVoices.find((voice) => /female|woman|lekha|monica|paulina|amelie|amélie|audrey|julie|virginie|samantha|victoria|karen|moira|zira|aria|jenny/i.test(voice.name))
+    ?? languageVoices.find((voice) => voice.default)
+    ?? languageVoices[0]
     ?? null;
 }
 
-function speakText(text) {
+function publishSpeechStatus(status) {
+  if (typeof window === "undefined") return;
+  window.__aetherSpeechStatus = status;
+  window.dispatchEvent(new CustomEvent("aether-speech-status", { detail: status }));
+}
+
+function speakText(text, language = "en-US") {
   if (typeof window === "undefined" || !window.speechSynthesis || !text) return;
   const synthesis = window.speechSynthesis;
   synthesis.cancel();
@@ -47,9 +61,15 @@ function speakText(text) {
   const utterance = new SpeechSynthesisUtterance(spokenText);
   utterance.pitch = 1.08;
   utterance.rate = 1.0;
+  utterance.lang = language;
+  utterance.onstart = () => { if (requestId === speechRequestId) publishSpeechStatus("speaking"); };
+  utterance.onpause = () => { if (requestId === speechRequestId) publishSpeechStatus("paused"); };
+  utterance.onresume = () => { if (requestId === speechRequestId) publishSpeechStatus("speaking"); };
+  utterance.onend = () => { if (requestId === speechRequestId) publishSpeechStatus("idle"); };
+  utterance.onerror = () => { if (requestId === speechRequestId) publishSpeechStatus("idle"); };
 
   const chooseAndSpeak = () => {
-    const voice = selectAssistantVoice(synthesis.getVoices());
+    const voice = selectAssistantVoice(synthesis.getVoices(), language);
     if (voice) utterance.voice = voice;
     synthesis.speak(utterance);
   };
@@ -73,6 +93,7 @@ function speakText(text) {
 function stopSpeaking() {
   speechRequestId += 1;
   window.speechSynthesis?.cancel();
+  publishSpeechStatus("idle");
 }
 
 function getApiErrorMessage(context, error) {
@@ -111,25 +132,7 @@ function LoadingIndicator({ message }) {
   );
 }
 
-function WhatAmILookingAt({ children }) {
-  return (
-    <section className="what-am-i-looking-at hud-panel" aria-label="What am I looking at?">
-      <span className="education-kicker">MISSION BRIEF</span>
-      <h2>What Am I Looking At?</h2>
-      <p>{children}</p>
-    </section>
-  );
-}
-
-function InfoTooltip({ text }) {
-  return (
-    <span className="info-tooltip" tabIndex={0} role="img" aria-label={text} data-tooltip={text}>
-      ⓘ
-    </span>
-  );
-}
-
-function QuickGuide({ onClose }) {
+function QuickGuide({ onClose, onStartVoice }) {
   useEffect(() => {
     const closeOnEscape = (event) => {
       if (event.key === "Escape") onClose();
@@ -148,9 +151,10 @@ function QuickGuide({ onClose }) {
         onMouseDown={(event) => event.stopPropagation()}
       >
         <button className="guide-close" type="button" onClick={onClose} aria-label="Close Quick Guide">×</button>
-        <span className="education-kicker">FIELD MANUAL · 01</span>
-        <h2 id="quick-guide-title">Quick Guide</h2>
+        <span className="education-kicker">AETHER · PROJECT TOUR</span>
+        <h2 id="quick-guide-title">Welcome to AETHER</h2>
         <p className="guide-lede">Four ways to explore the physics shaping objects in space.</p>
+        <button className="tour-voice-button" type="button" onClick={onStartVoice} aria-label="Start voice overview">🎙️ Overview</button>
         <div className="guide-simulations">
           <article><h3>01 · Live Satellites</h3><p>Choose a satellite group, select an object, and inspect its orbit, ground track, and closest-approach estimate.</p></article>
           <article><h3>02 · Black Hole Lensing</h3><p>Adjust mass, spin, and probe distance to see how gravity bends light and changes the view near a black hole.</p></article>
@@ -174,19 +178,50 @@ function QuickGuide({ onClose }) {
   );
 }
 
+const AI_NAVIGATION_LOG_KEY = "aether-ai-navigation-actions";
+const AI_DRAWER_OPEN_KEY = "aether-ai-drawer-open";
+const AI_VOICE_OUTPUT_KEY = "aether-ai-voice-output";
+const AI_LANGUAGE_KEY = "aether-ai-language";
+
+function readNavigationActions() {
+  try {
+    const actions = JSON.parse(window.sessionStorage.getItem(AI_NAVIGATION_LOG_KEY) ?? "[]");
+    return Array.isArray(actions) ? actions : [];
+  } catch {
+    return [];
+  }
+}
+
+function readSessionPreference(key, fallback) {
+  try {
+    return window.sessionStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function AICoPilot({ page, telemetry }) {
-  const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  const { chatHistory, historyLoaded, clearChatHistory, recordChatTurn } = useContext(DatabaseContext);
+  const [open, setOpen] = useState(() => readSessionPreference(AI_DRAWER_OPEN_KEY, "false") === "true");
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
-  const [voiceOutput, setVoiceOutput] = useState(false);
+  const [voiceOutput, setVoiceOutput] = useState(() => readSessionPreference(AI_VOICE_OUTPUT_KEY, "true") === "true");
+  const [language, setLanguage] = useState(() => readSessionPreference(AI_LANGUAGE_KEY, "en-US"));
   const [listening, setListening] = useState(false);
   const [speechError, setSpeechError] = useState("");
-  const [messages, setMessages] = useState([
+  const [isSpeaking, setIsSpeaking] = useState(() => Boolean(window.speechSynthesis?.speaking));
+  const [isPaused, setIsPaused] = useState(() => Boolean(window.speechSynthesis?.paused));
+  const [messages, setMessages] = useState(() => [
     { role: "assistant", text: "Hi, I’m your Physics Co-Pilot. Ask me about the live simulation or try one of the prompts below." },
+    ...readNavigationActions(),
   ]);
   const endOfMessages = useRef(null);
   const voiceOutputRef = useRef(voiceOutput);
+  const previousVoiceOutputRef = useRef(voiceOutput);
   const recognitionRef = useRef(null);
+  const recognitionTranscriptRef = useRef("");
+  const historyHydratedRef = useRef(false);
   const suggestions = [
     "Explain what I am seeing right now",
     "Which slider changes this the most?",
@@ -198,8 +233,28 @@ function AICoPilot({ page, telemetry }) {
   }, [messages, loading, open]);
 
   useEffect(() => {
+    if (!historyLoaded || historyHydratedRef.current) return;
+    historyHydratedRef.current = true;
+    const savedMessages = chatHistory.map((message) => ({ role: message.role, text: message.content }));
+    setMessages(savedMessages.length
+      ? savedMessages
+      : [{ role: "assistant", text: "Hi, I’m your Physics Co-Pilot. Ask me about the live simulation or try one of the prompts below." }, ...readNavigationActions()]);
+  }, [chatHistory, historyLoaded]);
+
+  useEffect(() => {
+    const onSpeechStatus = (event) => {
+      const status = event.detail;
+      setIsSpeaking(status === "speaking" || status === "paused");
+      setIsPaused(status === "paused");
+    };
+    window.addEventListener("aether-speech-status", onSpeechStatus);
+    return () => window.removeEventListener("aether-speech-status", onSpeechStatus);
+  }, []);
+
+  useEffect(() => {
     voiceOutputRef.current = voiceOutput;
-    if (!voiceOutput) stopSpeaking();
+    if (previousVoiceOutputRef.current && !voiceOutput) stopSpeaking();
+    previousVoiceOutputRef.current = voiceOutput;
   }, [voiceOutput]);
 
   useEffect(() => () => {
@@ -207,8 +262,63 @@ function AICoPilot({ page, telemetry }) {
       recognitionRef.current.onend = null;
       recognitionRef.current.stop();
     }
-    stopSpeaking();
   }, []);
+
+  const handleVoiceCommand = (transcript) => {
+    const spoken = transcript.trim().toLowerCase();
+    const pauseCommand = /\b(pause|stop speaking)\b|रोकिए|रोकें|बोलना बंद|विराम/.test(spoken);
+    if (pauseCommand) {
+      if (/stop speaking|बोलना बंद/.test(spoken)) {
+        stopSpeaking();
+        setMessages((current) => [...current, { role: "assistant", text: "Speech stopped." }]);
+      } else if (window.speechSynthesis?.speaking) {
+        window.speechSynthesis.pause();
+        publishSpeechStatus("paused");
+        setMessages((current) => [...current, { role: "assistant", text: "Speech paused. Use Resume to continue." }]);
+      } else {
+        setMessages((current) => [...current, { role: "assistant", text: "There is no speech playing to pause." }]);
+      }
+      return true;
+    }
+
+    const commands = [
+      { route: "/", aliases: ["satellite", "satellites", "orbit", "उपग्रह", "कक्षा"], labels: { "en-US": "Live Satellites", "hi-IN": "उपग्रह टेलीमेट्री", "es-ES": "Satélites en directo", "fr-FR": "Satellites en direct" } },
+      { route: "/blackhole", aliases: ["black hole", "blackhole", "lensing", "ब्लैक होल", "काला छिद्र"], labels: { "en-US": "Black Hole Lensing", "hi-IN": "ब्लैक होल लेंसिंग", "es-ES": "Lentes de agujeros negros", "fr-FR": "Lentille de trou noir" } },
+      { route: "/three-body", aliases: ["three body", "three-body", "lagrange", "तीन पिंड", "लैग्रेंज"], labels: { "en-US": "Three-Body Orbits", "hi-IN": "तीन-पिंड कक्षाएँ", "es-ES": "Órbitas de tres cuerpos", "fr-FR": "Orbites à trois corps" } },
+      { route: "/plasma", aliases: ["plasma", "aurora", "solar wind", "प्लाज्मा", "प्लाज़्मा", "अरोरा", "सौर हवा"], labels: { "en-US": "Space Plasma", "hi-IN": "अंतरिक्ष प्लाज़्मा", "es-ES": "Plasma espacial", "fr-FR": "Plasma spatial" } },
+    ];
+    const navigationIntent = /^(go to|open|switch to|navigate to|show|take me to)\b/.test(spoken)
+      || /^(खोलो|दिखाओ|जाओ|ले चलो)/.test(spoken);
+    const commandText = spoken
+      .replace(/^(go to|open|switch to|navigate to|show|take me to)\s*/, "")
+      .replace(/^(खोलो|दिखाओ|जाओ|ले चलो)\s*/, "");
+    const command = commands.find(({ aliases }) =>
+      aliases.some((alias) => commandText === alias || (navigationIntent && commandText.includes(alias))),
+    );
+    if (!command) return false;
+
+    const confirmations = {
+      "en-US": `Switching to ${command.labels["en-US"]}.`,
+      "hi-IN": `अब ${command.labels["hi-IN"]} पेज पर जा रही हूँ।`,
+      "es-ES": `Abriendo ${command.labels["es-ES"]}.`,
+      "fr-FR": `Ouverture : ${command.labels["fr-FR"]}.`,
+    };
+    const confirmation = confirmations[language] ?? confirmations["en-US"];
+    const action = { role: "assistant", text: confirmation, action: true };
+    setMessages((current) => [...current, action]);
+    try {
+      window.sessionStorage.setItem(
+        AI_NAVIGATION_LOG_KEY,
+        JSON.stringify([...readNavigationActions(), action].slice(-8)),
+      );
+      window.sessionStorage.setItem(AI_DRAWER_OPEN_KEY, "true");
+    } catch {
+      // The current drawer still logs the action if session storage is unavailable.
+    }
+    speakText(confirmation, language);
+    navigate(command.route);
+    return true;
+  };
 
   const sendQuestion = async (suggestedQuestion = question) => {
     const text = suggestedQuestion.trim();
@@ -221,26 +331,32 @@ function AICoPilot({ page, telemetry }) {
         question: text,
         page,
         telemetry,
+        language,
       });
       const answer = response.data.answer;
       setMessages((current) => [
         ...current,
         { role: "assistant", text: answer, mode: response.data.mode },
       ]);
-      if (voiceOutputRef.current) speakText(answer);
+      recordChatTurn([
+        { role: "user", content: text, page, language },
+        { role: "assistant", content: answer, page, language },
+      ]);
+      if (voiceOutputRef.current) speakText(answer, language);
     } catch {
       const fallbackText = "I can’t reach the lab server right now. Check that the Python backend is running, then try again.";
       setMessages((current) => [
         ...current,
         { role: "assistant", text: fallbackText, mode: "fallback" },
       ]);
-      if (voiceOutputRef.current) speakText(fallbackText);
+      if (voiceOutputRef.current) speakText(fallbackText, language);
     } finally {
       setLoading(false);
     }
   };
 
   const startVoiceCapture = () => {
+    if (window.speechSynthesis?.speaking || window.speechSynthesis?.paused) stopSpeaking();
     if (listening) {
       recognitionRef.current?.stop();
       return;
@@ -251,24 +367,37 @@ function AICoPilot({ page, telemetry }) {
       return;
     }
     setSpeechError("");
+    recognitionTranscriptRef.current = "";
+    setQuestion("");
     const recognition = new Recognition();
-    recognition.lang = "en-US";
+    recognition.lang = language;
     recognition.continuous = false;
-    recognition.interimResults = false;
+    recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     recognition.onstart = () => setListening(true);
     recognition.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
-      if (transcript) void sendQuestion(transcript);
+      let transcript = "";
+      for (let index = 0; index < event.results.length; index += 1) {
+        transcript += event.results[index][0]?.transcript ?? "";
+      }
+      transcript = transcript.trim();
+      recognitionTranscriptRef.current = transcript;
+      setQuestion(transcript);
     };
     recognition.onerror = (event) => {
+      if (event.error === "not-allowed" || event.error === "no-speech") recognitionTranscriptRef.current = "";
       setSpeechError(event.error === "not-allowed"
         ? "Microphone access was blocked. Allow it in your browser settings to use push-to-talk."
-        : "I couldn’t hear that clearly. Please try again.");
+        : event.error === "no-speech"
+          ? "I didn’t hear speech. Try again when you’re ready."
+          : "I couldn’t hear that clearly. Please try again.");
     };
     recognition.onend = () => {
       setListening(false);
       recognitionRef.current = null;
+      const transcript = recognitionTranscriptRef.current.trim();
+      recognitionTranscriptRef.current = "";
+      if (transcript && !handleVoiceCommand(transcript)) void sendQuestion(transcript);
     };
     recognitionRef.current = recognition;
     try {
@@ -280,6 +409,61 @@ function AICoPilot({ page, telemetry }) {
     }
   };
 
+  const setDrawerOpen = (nextOpen) => {
+    setOpen(nextOpen);
+    if (!nextOpen) recognitionRef.current?.stop();
+    try { window.sessionStorage.setItem(AI_DRAWER_OPEN_KEY, String(nextOpen)); } catch {}
+  };
+
+  const toggleVoiceOutput = () => {
+    setVoiceOutput((current) => {
+      const next = !current;
+      try { window.sessionStorage.setItem(AI_VOICE_OUTPUT_KEY, String(next)); } catch {}
+      return next;
+    });
+  };
+
+  const changeLanguage = (nextLanguage) => {
+    setLanguage(nextLanguage);
+    try { window.sessionStorage.setItem(AI_LANGUAGE_KEY, nextLanguage); } catch {}
+  };
+
+  const clearHistory = async () => {
+    const cleared = await clearChatHistory();
+    if (cleared) setMessages([{ role: "assistant", text: "Chat history cleared. Ask me about the live simulation whenever you’re ready." }]);
+  };
+
+  const togglePauseSpeech = () => {
+    const synthesis = window.speechSynthesis;
+    if (!synthesis) return;
+    if (isPaused || synthesis.paused) {
+      synthesis.resume();
+      setIsPaused(false);
+      if (synthesis.speaking) setIsSpeaking(true);
+    } else if (synthesis.speaking) {
+      synthesis.pause();
+      setIsPaused(true);
+      setIsSpeaking(true);
+    }
+  };
+
+  useEffect(() => {
+    const startProjectOverview = () => {
+      const overviewByLanguage = {
+        "en-US": "Welcome to AETHER, your hands-on space physics lab. Track satellites around Earth, explore how black holes bend light, test spacecraft paths between two worlds, and watch charged particles move through Earth's magnetic field. Change a control to see how gravity, motion, and magnetism shape each result.",
+        "hi-IN": "AETHER में आपका स्वागत है, यह अंतरिक्ष भौतिकी को समझने की आपकी प्रयोगशाला है। पृथ्वी के चारों ओर उपग्रहों को देखें, जानें कि ब्लैक होल प्रकाश को कैसे मोड़ते हैं, दो खगोलीय पिंडों के बीच अंतरिक्ष यान की कक्षाएँ जाँचें, और पृथ्वी के चुंबकीय क्षेत्र में आवेशित कणों की गति देखें। नियंत्रण बदलकर समझें कि गुरुत्वाकर्षण, गति और चुंबकत्व परिणामों को कैसे बदलते हैं।",
+        "es-ES": "Te damos la bienvenida a AETHER, un laboratorio interactivo de física espacial. Sigue satélites alrededor de la Tierra, explora cómo los agujeros negros curvan la luz, prueba rutas de naves entre dos mundos y observa partículas cargadas en el campo magnético terrestre. Cambia un control para ver cómo la gravedad, el movimiento y el magnetismo afectan cada resultado.",
+        "fr-FR": "Bienvenue dans AETHER, un laboratoire interactif de physique spatiale. Suivez des satellites autour de la Terre, découvrez comment les trous noirs dévient la lumière, testez les trajectoires d’un engin entre deux astres et observez les particules chargées dans le champ magnétique terrestre. Modifiez un réglage pour voir comment la gravité, le mouvement et le magnétisme influencent chaque résultat.",
+      };
+      const overview = overviewByLanguage[language] ?? overviewByLanguage["en-US"];
+      setDrawerOpen(true);
+      setMessages((current) => [...current, { role: "assistant", text: overview, action: true }]);
+      speakText(overview, language);
+    };
+    window.addEventListener("aether-project-voice-overview", startProjectOverview);
+    return () => window.removeEventListener("aether-project-voice-overview", startProjectOverview);
+  }, [language]);
+
   return createPortal(
     <div className="ai-copilot-root">
       {open && (
@@ -288,20 +472,32 @@ function AICoPilot({ page, telemetry }) {
             <div className="ai-copilot-title-row">
               <div className="ai-copilot-avatar" aria-hidden="true">✦</div>
               <div className="ai-copilot-heading"><strong>AI Physics Co-Pilot</strong><span>{page} · live context connected</span></div>
-              <button type="button" className="ai-copilot-close" onClick={() => setOpen(false)} aria-label="Close chat">×</button>
+              <button
+                type="button"
+                className="ai-voice-mute-toggle"
+                onClick={toggleVoiceOutput}
+                aria-label={voiceOutput ? "Mute voice responses" : "Unmute voice responses"}
+                aria-pressed={voiceOutput}
+                title={voiceOutput ? "Mute voice responses" : "Unmute voice responses"}
+              >
+                {voiceOutput ? <Volume2 size={16} strokeWidth={1.8} /> : <VolumeX size={16} strokeWidth={1.8} />}
+              </button>
+              <button type="button" className="ai-clear-history" onClick={clearHistory} aria-label="Clear chat history" title="Clear chat history">
+                <Trash2 size={15} />
+              </button>
+              <button type="button" className="ai-copilot-close" onClick={() => setDrawerOpen(false)} aria-label="Close chat">×</button>
             </div>
             <div className="ai-copilot-voice-controls">
-              <button type="button" className={`ai-voice-control mic${listening ? " listening" : ""}`} onClick={startVoiceCapture} aria-pressed={listening}>
-                {listening ? "🎤 Listening…" : "🎤 Mic"}
-              </button>
-              <button type="button" className={`ai-voice-control${voiceOutput ? " enabled" : ""}`} onClick={() => setVoiceOutput((current) => !current)} aria-pressed={voiceOutput}>
-                🔊 Voice Output: {voiceOutput ? "ON" : "OFF"}
-              </button>
-              <button type="button" className="ai-voice-control stop" onClick={stopSpeaking}>
-                ⏹ Stop Speaking
-              </button>
+              <label className="ai-language-picker">
+                <Languages size={15} aria-hidden="true" />
+                <select value={language} onChange={(event) => changeLanguage(event.target.value)} aria-label="Assistant speech language" title="Assistant speech language">
+                  <option value="en-US">English</option>
+                  <option value="hi-IN">हिन्दी</option>
+                  <option value="es-ES">Español</option>
+                  <option value="fr-FR">Français</option>
+                </select>
+              </label>
             </div>
-            {speechError && <p className="ai-speech-error" role="status">{speechError}</p>}
           </header>
           <div className="ai-copilot-suggestions" aria-label="Suggested questions">
             {suggestions.map((suggestion) => (
@@ -310,12 +506,13 @@ function AICoPilot({ page, telemetry }) {
           </div>
           <div className="ai-copilot-messages" aria-live="polite">
             {messages.map((message, index) => (
-              <div className={`ai-copilot-message ${message.role}`} key={`${message.role}-${index}`}>
+              <div className={`ai-copilot-message ${message.role}${message.action ? " action" : ""}`} key={`${message.role}-${index}`}>
                 <p>{message.text}</p>
                 {message.mode === "fallback" && <small>Offline field note · based on current telemetry</small>}
               </div>
             ))}
-            {loading && <div className="ai-copilot-thinking" role="status"><i /> Mapping the physics…</div>}
+            {loading && <div className="ai-copilot-thinking" role="status"><i /> Thinking…</div>}
+            {speechError && <p className="ai-speech-error" role="status">{speechError}</p>}
             <div ref={endOfMessages} />
           </div>
           <form className="ai-copilot-input" onSubmit={(event) => { event.preventDefault(); sendQuestion(); }}>
@@ -326,6 +523,27 @@ function AICoPilot({ page, telemetry }) {
               aria-label="Ask the Physics Co-Pilot"
               maxLength={2000}
             />
+            <button
+              type="button"
+              className={`ai-composer-mic${listening ? " listening" : ""}`}
+              onClick={startVoiceCapture}
+              aria-label={listening ? "Stop listening" : "Start voice input"}
+              title={listening ? "Stop listening" : "Start voice input"}
+              aria-pressed={listening}
+            >
+              {listening ? <Square size={13} fill="currentColor" /> : <Mic size={16} />}
+            </button>
+            <button
+              type="button"
+              className={`ai-speech-pause-toggle${isPaused ? " paused" : ""}`}
+              onClick={togglePauseSpeech}
+              disabled={!isSpeaking}
+              aria-label={isPaused ? "Resume speech" : "Pause speech"}
+              aria-pressed={isPaused}
+              title={isPaused ? "Resume speech" : "Pause speech"}
+            >
+              {isPaused ? <Play size={16} /> : <Pause size={16} />}
+            </button>
             <button type="submit" disabled={loading || !question.trim()} aria-label="Send question">↑</button>
           </form>
         </section>
@@ -334,7 +552,7 @@ function AICoPilot({ page, telemetry }) {
         className={`ai-copilot-launcher${open ? " open" : ""}`}
         type="button"
         aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => setDrawerOpen(!open)}
       >
         <span aria-hidden="true">✨</span> AI Physics Co-Pilot
       </button>
@@ -593,10 +811,10 @@ function SatellitesPage() {
   );
   return (
     <div className="satellite-page">
-      <WhatAmILookingAt>Satellites travel around Earth at high speed, following paths set by gravity. Choose one to see where it is now and where its orbit will carry it next.</WhatAmILookingAt>
       <div className="satellite-visualization">
         <div className="telemetry-panel hud-panel">
-          <h3>Live Orbital Telemetry (SGP4)</h3>
+          <h3>Orbital Telemetry</h3>
+          <p className="page-subtitle">Track satellites, ground paths, and close approaches.</p>
           <label className="satellite-group-select">
             Satellite group
             <select
@@ -663,7 +881,7 @@ function SatellitesPage() {
                     </dl>
                     {conjunction && (
                       <div className="conjunction-alert" role="status">
-                        <strong>Conjunction / Closest Approach <InfoTooltip text="This is the smallest separation estimated between the two tracked satellites during the forecast window." /></strong>
+                        <strong>Conjunction / Closest Approach</strong>
                         <span>{conjunction.satellite_names.join(" + ")}</span>
                         <span>
                           {conjunction.distance_km.toFixed(1)} km in{" "}
@@ -882,6 +1100,7 @@ function BlackHolePage() {
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+
   const timeDilationFactor = Math.sqrt(Math.max(0, 1 - 1 / probeRadius));
   const earthSecondsPerLocalSecond = 1 / timeDilationFactor;
   const photonSpherePath = getPhotonSpherePath(
@@ -912,8 +1131,7 @@ function BlackHolePage() {
 
   return (
     <main className="visualization-page mission-page blackhole-page">
-      <WhatAmILookingAt>A black hole's gravity can bend light into dramatic arcs around its dark center. Change its spin and a nearby probe's distance to explore how the view and the flow of time can shift.</WhatAmILookingAt>
-      <h3>Rotating Kerr Black Hole Geodesic Lensing</h3>
+      <h3>Black Hole Lensing <span className="page-subtitle">See how a spinning black hole bends nearby light.</span></h3>
       <div className="blackhole-controls">
         <label className="blackhole-slider">
           <span>Black Hole Mass: {mass.toFixed(1)} M☉</span>
@@ -946,7 +1164,7 @@ function BlackHolePage() {
           />
         </label>
         <label className="blackhole-slider">
-          <span>Black Hole Spin (a/M): {spin.toFixed(2)} <InfoTooltip text="This ratio compares the black hole's spin with its mass; higher values make the rotating spacetime effects stronger." /></span>
+          <span>Black Hole Spin (a/M): {spin.toFixed(2)}</span>
           <input
             type="range"
             min="0"
@@ -961,7 +1179,7 @@ function BlackHolePage() {
           />
         </label>
         <label className="blackhole-slider">
-          <span>Probe Radius (r / rₛ): {probeRadius.toFixed(2)} <InfoTooltip text="This is the probe's distance from the center measured in Schwarzschild radii; closer probes experience stronger time dilation." /></span>
+          <span>Probe Radius (r / rₛ): {probeRadius.toFixed(2)}</span>
           <input
             type="range"
             min="1.01"
@@ -1245,6 +1463,7 @@ function ThreeBodyPage() {
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+
   const system = MASS_SYSTEMS[massSystem];
   const presetInitialState = getPresetInitialState(preset, system.mu);
   const sliderBounds = {
@@ -1347,8 +1566,7 @@ function ThreeBodyPage() {
 
   return (
     <main className="visualization-page mission-page three-body-page">
-      <WhatAmILookingAt>Two large bodies, such as Earth and the Moon, tug on a much smaller spacecraft at the same time. Explore how their combined gravity creates stable regions and sends spacecraft along different paths.</WhatAmILookingAt>
-      <h3>Circular Restricted Three-Body Problem (Co-Rotating Frame)</h3>
+      <h3>Three-Body Orbits <span className="page-subtitle">Explore spacecraft paths shaped by two large bodies.</span></h3>
       <label className="mass-system-select">
         <span>Mass ratio system</span>
         <select
@@ -1469,7 +1687,7 @@ function ThreeBodyPage() {
       <PhysicsTabs
         telemetry={
           <section className="jacobi-telemetry" aria-live="polite">
-            <span>Live Jacobi Constant (C<sub>J</sub>) <InfoTooltip text="The Jacobi constant combines a spacecraft's motion and position in the rotating system and stays nearly fixed along an ideal trajectory." /></span>
+            <span>Live Jacobi Constant (C<sub>J</sub>)</span>
             <strong>{data.jacobi_constant.toFixed(6)}</strong>
             <small>
               {system.label} system · μ ={" "}
@@ -1742,7 +1960,6 @@ function MovingProton({ points, color, phase }) {
 function PlasmaPage() {
   const [energy, setEnergy] = useState(1);
   const [particles, setParticles] = useState([]);
-  const [ghostParticles, setGhostParticles] = useState(null);
   const [fieldLines, setFieldLines] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -1805,10 +2022,10 @@ function PlasmaPage() {
   ).length;
   return (
     <main className="visualization-page mission-page plasma-page">
-      <WhatAmILookingAt>Earth's magnetic field traps and guides charged particles from the Sun. Change their energy to see how they spiral around the field and which ones can reach the atmosphere.</WhatAmILookingAt>
       <div className="canvas-page">
         <div className="telemetry-panel plasma-controls hud-panel">
-          <h3>Solar Wind Van Allen Magnetic Bottle</h3>
+          <h3>Space Plasma</h3>
+          <p className="page-subtitle">Follow charged particles through Earth’s magnetic field.</p>
           <label>
             <span>Particle Energy: {energy.toFixed(2)} keV</span>
             <input
@@ -1836,21 +2053,8 @@ function PlasmaPage() {
               ? "Loading NOAA observation..."
               : "Load Live NOAA Solar Wind"}
           </button>
-          <div className="lab-actions compact plasma-actions">
-            <GhostOrbitButton
-              active={ghostParticles !== null}
-              disabled={particles.length === 0}
-              className={ghostParticles !== null ? "clear-ghost-orbit" : ""}
-              onClick={() =>
-                setGhostParticles((current) =>
-                  current === null ? particles : null,
-                )
-              }
-            />
-          </div>
           <div className="plasma-orbit-legend" aria-label="Plasma trajectory colors">
             <span><i className="plasma-legend-line active" /> Active Plasma Fan</span>
-            <span><i className="plasma-legend-line frozen" /> Frozen Baseline Ghost</span>
           </div>
           {loading && <LoadingIndicator message="Simulating particle fan..." />}
           <ApiError message={error} />
@@ -1886,25 +2090,6 @@ function PlasmaPage() {
             hemisphere="south"
             active={particles.some((particle) => particle.hemisphere === "south")}
           />
-          {ghostParticles?.map((particle, idx) =>
-            particle.points.length > 1 ? (
-              <Line
-                key={`ghost-${idx}`}
-                points={particle.points.map((point) => [
-                  point.x,
-                  point.y,
-                  point.z,
-                ])}
-                color="#f59e0b"
-                lineWidth={1.5}
-                dashed={true}
-                dashSize={0.18}
-                gapSize={0.12}
-                transparent={true}
-                opacity={0.75}
-              />
-            ) : null,
-          )}
           {particles.map((particle, index) => {
             const color = PLASMA_PARTICLE_COLORS[index % PLASMA_PARTICLE_COLORS.length];
             return (
@@ -1937,7 +2122,7 @@ function PlasmaPage() {
           <>
             <h4>Magnetosphere Telemetry</h4>
             <div className="plasma-fan-status">
-              <strong>Five-particle pitch-angle fan <InfoTooltip text="Pitch angle is the tilt between a particle's direction of travel and the magnetic field; different angles trace different paths." /></strong>
+              <strong>Five-particle pitch-angle fan</strong>
               <span>15° · 30° · 45° · 60° · 75°</span>
               <span>
                 Aurora loss-cone entries: {lossConeCount}/{particles.length || 5}
@@ -2024,18 +2209,25 @@ function PlasmaPage() {
 function Navbar({ apiStatus }) {
   const location = useLocation();
   const [guideOpen, setGuideOpen] = useState(false);
+  const openProjectTour = () => setGuideOpen(true);
+  const startVoiceOverview = () => {
+    setGuideOpen(false);
+    window.dispatchEvent(new Event("aether-project-voice-overview"));
+  };
 
   return (
     <>
     <nav className="navbar" aria-label="Space physics simulations">
-      <div className="navbar-brand">
-        Deep-Space Physics &amp; Orbital Telemetry Lab
+      <div className="navbar-brand">AETHER</div>
+      <div className="navbar-simulation-links">
+        <Link className={location.pathname === "/" ? "active" : ""} to="/">1. Satellites</Link>
+        <Link className={location.pathname === "/blackhole" ? "active" : ""} to="/blackhole">2. Black Hole</Link>
+        <Link className={location.pathname === "/three-body" ? "active" : ""} to="/three-body">3. 3-Body</Link>
+        <Link className={location.pathname === "/plasma" ? "active" : ""} to="/plasma">4. Plasma</Link>
       </div>
-      <Link className={location.pathname === "/" ? "active" : ""} to="/">1. Live Satellites</Link>
-      <Link className={location.pathname === "/blackhole" ? "active" : ""} to="/blackhole">2. Black Hole Lensing</Link>
-      <Link className={location.pathname === "/three-body" ? "active" : ""} to="/three-body">3. 3-Body &amp; Lagrange</Link>
-      <Link className={location.pathname === "/plasma" ? "active" : ""} to="/plasma">4. Space Plasma</Link>
-      <button className="quick-guide-trigger" type="button" onClick={() => setGuideOpen(true)}>ⓘ Quick Guide</button>
+      <button className="quick-guide-trigger project-tour-trigger" type="button" onClick={openProjectTour} aria-label="Open project tour">
+        <CircleHelp size={16} aria-hidden="true" /><span>Tour</span>
+      </button>
       <span
         className={`api-status api-status-${apiStatus}`}
         role="status"
@@ -2044,27 +2236,52 @@ function Navbar({ apiStatus }) {
       >
         <i aria-hidden="true" />
         {apiStatus === "connected"
-          ? "API ONLINE · 8000"
+          ? "API + DB ONLINE · 8000"
           : apiStatus === "disconnected"
-            ? "API OFFLINE · 8000"
-            : "CHECKING API · 8000"}
+            ? "API + DB OFFLINE · 8000"
+            : "CHECKING API + DB · 8000"}
       </span>
     </nav>
-    {guideOpen && <QuickGuide onClose={() => setGuideOpen(false)} />}
+    {guideOpen && <QuickGuide onClose={() => setGuideOpen(false)} onStartVoice={startVoiceOverview} />}
     </>
   );
 }
 
 export default function App() {
   const [apiStatus, setApiStatus] = useState("checking");
+  const [chatHistory, setChatHistory] = useState([]);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [toast, setToast] = useState("");
+  const toastTimerRef = useRef(null);
+  const showToast = useCallback((message) => {
+    setToast(message);
+    window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(""), 2600);
+  }, []);
+
+  const clearChatHistory = useCallback(async () => {
+    try {
+      await axios.delete(`${API}/ai/history`);
+      setChatHistory([]);
+      showToast("Co-Pilot history cleared.");
+      return true;
+    } catch {
+      showToast("Could not clear Co-Pilot history.");
+      return false;
+    }
+  }, [showToast]);
+
+  const recordChatTurn = useCallback((messages) => {
+    setChatHistory((current) => [...current, ...messages].slice(-30));
+  }, []);
 
   useEffect(() => {
     let active = true;
     const checkApi = () => {
       axios
         .get(API_HEALTH_URL, { timeout: 2500 })
-        .then(() => {
-          if (active) setApiStatus("connected");
+        .then((response) => {
+          if (active) setApiStatus(response.data?.status === "online" && response.data?.database === "connected" ? "connected" : "disconnected");
         })
         .catch(() => {
           if (active) setApiStatus("disconnected");
@@ -2072,6 +2289,10 @@ export default function App() {
     };
 
     checkApi();
+    axios.get(`${API}/ai/history`, { timeout: 5000 })
+      .then((response) => { if (active) setChatHistory(response.data.messages ?? []); })
+      .catch(() => {})
+      .finally(() => { if (active) setHistoryLoaded(true); });
     const intervalId = window.setInterval(checkApi, 15_000);
     return () => {
       active = false;
@@ -2079,16 +2300,28 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
+
+  const databaseContext = {
+    chatHistory,
+    historyLoaded,
+    clearChatHistory,
+    recordChatTurn,
+  };
+
   return (
     <BrowserRouter>
       <div className="space-lab">
-        <Navbar apiStatus={apiStatus} />
-        <Routes>
-          <Route path="/" element={<SatellitesPage />} />
-          <Route path="/blackhole" element={<BlackHolePage />} />
-          <Route path="/three-body" element={<ThreeBodyPage />} />
-          <Route path="/plasma" element={<PlasmaPage />} />
-        </Routes>
+        <DatabaseContext.Provider value={databaseContext}>
+          <Navbar apiStatus={apiStatus} />
+          <Routes>
+            <Route path="/" element={<SatellitesPage />} />
+            <Route path="/blackhole" element={<BlackHolePage />} />
+            <Route path="/three-body" element={<ThreeBodyPage />} />
+            <Route path="/plasma" element={<PlasmaPage />} />
+          </Routes>
+        </DatabaseContext.Provider>
+        {toast && <div className="database-toast" role="status" aria-live="polite">{toast}</div>}
       </div>
     </BrowserRouter>
   );

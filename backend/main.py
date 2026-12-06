@@ -1,7 +1,9 @@
 import json
 import math
 import os
+import re
 import sys
+from contextlib import asynccontextmanager
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -10,65 +12,274 @@ from typing import Annotated, Any
 
 import numpy as np
 import requests
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 from scipy.integrate import solve_ivp
 from scipy.optimize import brentq
 from sgp4.api import Satrec, jday
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
-app = FastAPI()
+from database import Base, engine, get_db
+from models import ChatMessage, TelemetryLog
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 load_dotenv(Path(__file__).resolve().parent / ".env")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 class PhysicsQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     page: str = Field(min_length=1, max_length=120)
     telemetry: dict[str, Any] = Field(default_factory=dict)
+    language: str = Field(default="en-US", max_length=12)
 
 
-def _fallback_physics_answer(page: str, telemetry: dict[str, Any]) -> str:
-    if telemetry:
-        readings = "; ".join(
-            f"{key.replace('_', ' ')}: {json.dumps(value, ensure_ascii=True)}"
-            for key, value in list(telemetry.items())[:8]
-        )
-        if len(telemetry) > 8:
-            readings += f"; plus {len(telemetry) - 8} more readings"
+def _persist_chat_turn(
+    db: Session, request: PhysicsQuestion, answer: str
+) -> None:
+    db.add_all([
+        ChatMessage(page=request.page, role="user", content=request.question.strip(), language=request.language),
+        ChatMessage(page=request.page, role="assistant", content=answer, language=request.language),
+    ])
+    db.commit()
+
+
+def _log_telemetry(db: Session, source: str, label: str, value: Any) -> None:
+    try:
+        db.add(TelemetryLog(
+            source=source,
+            metric_label=label,
+            metric_value=json.dumps(value, ensure_ascii=False, default=str),
+        ))
+        db.commit()
+    except Exception as error:
+        db.rollback()
+        print(f"Unable to persist telemetry log: {error}", file=sys.stderr, flush=True)
+
+
+@app.get("/api/health")
+def health_check(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception as error:
+        raise HTTPException(status_code=503, detail="Database connection failed") from error
+    return {"status": "online", "database": "connected", "dialect": engine.dialect.name}
+
+
+@app.get("/api/ai/history")
+def get_chat_history(db: Session = Depends(get_db)):
+    messages = db.query(ChatMessage).order_by(
+        ChatMessage.created_at.desc(), ChatMessage.id.desc()
+    ).limit(30).all()
+    messages.reverse()
+    return {"messages": [{
+        "id": message.id,
+        "page": message.page,
+        "role": message.role,
+        "content": message.content,
+        "language": message.language,
+        "created_at": message.created_at.isoformat() if message.created_at else None,
+    } for message in messages]}
+
+
+@app.delete("/api/ai/history")
+def clear_chat_history(db: Session = Depends(get_db)):
+    deleted = db.query(ChatMessage).delete(synchronize_session=False)
+    db.commit()
+    return {"deleted": deleted}
+
+
+def _fallback_physics_answer(
+    page: str,
+    telemetry: dict[str, Any],
+    language: str = "en-US",
+    question: str = "",
+) -> str:
+    normalized_page = page.lower().replace("_", "-").replace(" ", "-")
+    if "satellite" in normalized_page or normalized_page == "/":
+        active_page_key = "satellites"
+    elif "black" in normalized_page or "hole" in normalized_page:
+        active_page_key = "blackhole"
+    elif "three" in normalized_page or "body" in normalized_page or "lagrange" in normalized_page:
+        active_page_key = "three-body"
+    elif "plasma" in normalized_page or "aurora" in normalized_page:
+        active_page_key = "plasma"
     else:
-        readings = "no live readings are available yet"
-    return (
-        f"The AI service is offline, so here is a quick field note for {page}. "
-        f"The current simulation reports {readings}. These values describe the state of the model right now. "
-        "Try changing one control at a time to see which part of the motion responds most."
-    )
+        active_page_key = "unknown"
+
+    spoken_question = question.casefold()
+    if any(term in spoken_question for term in ("plasma", "aurora", "solar wind")):
+        page_key = "plasma"
+    elif any(term in spoken_question for term in ("black hole", "lensing", "kerr")):
+        page_key = "blackhole"
+    elif any(term in spoken_question for term in ("three body", "three-body", "lagrange")):
+        page_key = "three-body"
+    elif "satellite" in spoken_question or "orbit" in spoken_question or re.search(r"\biss\b", spoken_question):
+        page_key = "satellites"
+    else:
+        page_key = active_page_key
+
+    page_contexts = {
+        "en-US": {
+            "satellites": ("satellite tracking", "CelesTrak orbital data is propagated with SGP4 to show satellite positions and ground tracks. The conjunction checker estimates the closest approach between tracked objects."),
+            "blackhole": ("black-hole lensing", "Kerr spin changes how light moves around the black hole, and the ray-traced accretion disk appears brighter on the side moving toward the observer. The probe distance also illustrates gravitational time dilation."),
+            "three-body": ("three-body orbits", "The simulation follows a small spacecraft under the gravity of two larger bodies and marks the Lagrange points. You can compare a live path with the dashed amber Ghost Orbit and export trajectory samples as CSV."),
+            "plasma": ("Space Plasma and Solar Wind Magnetosphere", "The 3D magnetic dipole trap shows charged particles spiraling through Earth's magnetic field. A Boris pusher advances their motion, while a five-angle pitch fan compares paths; the solar-wind feed sets particle energy and loss-cone particles trace paths toward polar auroras."),
+            "unknown": (page, "This view is an educational space-physics simulation."),
+        },
+        "hi-IN": {
+            "satellites": ("उपग्रह ट्रैकिंग", "CelesTrak की कक्षीय जानकारी को SGP4 से आगे बढ़ाकर उपग्रहों की स्थिति और पृथ्वी पर उनके रास्ते दिखाए जाते हैं। संयोजन जाँच यह अनुमान लगाती है कि ट्रैक किए गए पिंड एक-दूसरे के कितने पास आएँगे।"),
+            "blackhole": ("ब्लैक होल लेंसिंग", "Kerr घूर्णन ब्लैक होल के पास प्रकाश का रास्ता बदलता है, और पास आती सामग्री वाली अभिवृद्धि डिस्क अधिक चमकीली दिखती है। प्रोब की दूरी गुरुत्वीय समय-विस्तार भी दिखाती है।"),
+            "three-body": ("तीन-पिंड कक्षाएँ", "यह सिमुलेशन दो बड़े पिंडों के गुरुत्वाकर्षण में छोटे अंतरिक्ष यान और लैग्रांज बिंदुओं को दिखाता है। आप लाइव रास्ते की तुलना टूटी हुई एम्बर Ghost Orbit रेखा से कर सकते हैं और रास्ते के नमूने CSV में डाउनलोड कर सकते हैं।"),
+            "plasma": ("अंतरिक्ष प्लाज़्मा और सौर-पवन मैग्नेटोस्फीयर", "3D चुंबकीय द्विध्रुव जाल पृथ्वी के चुंबकीय क्षेत्र में घूमते आवेशित कण दिखाता है। Boris पusher उनकी गति आगे बढ़ाता है और पाँच कोणों वाला fan अलग रास्तों की तुलना करता है; सौर-पवन feed ऊर्जा तय करता है और loss-cone कण ध्रुवीय aurora की ओर जाते हैं।"),
+            "unknown": ("अंतरिक्ष भौतिकी सिमुलेशन", "यह दृश्य अंतरिक्ष भौतिकी का एक शैक्षिक सिमुलेशन है।"),
+        },
+        "es-ES": {
+            "satellites": ("seguimiento de satélites", "Los datos orbitales de CelesTrak se propagan con SGP4 para mostrar posiciones y trayectorias terrestres. El comprobador de conjunciones estima el acercamiento mínimo entre los objetos seguidos."),
+            "blackhole": ("lentes de agujeros negros", "El giro de Kerr cambia el recorrido de la luz y el disco de acreción aparece más brillante en el lado que se acerca al observador. La distancia de la sonda también ilustra la dilatación gravitatoria del tiempo."),
+            "three-body": ("órbitas de tres cuerpos", "La simulación sigue una nave pequeña bajo la gravedad de dos cuerpos mayores y marca los puntos de Lagrange. Puedes comparar la trayectoria activa con la órbita fantasma ámbar discontinua y exportar muestras en CSV."),
+            "plasma": ("plasma espacial y magnetosfera del viento solar", "La trampa dipolar magnética 3D muestra partículas cargadas que giran por el campo magnético terrestre. El integrador Boris avanza su movimiento y un abanico de cinco ángulos compara trayectorias; el viento solar establece la energía y las partículas del cono de pérdida siguen rutas hacia las auroras polares."),
+            "unknown": ("simulación de física espacial", "Esta vista es una simulación educativa de física espacial."),
+        },
+        "fr-FR": {
+            "satellites": ("suivi des satellites", "Les données orbitales de CelesTrak sont propagées avec SGP4 pour afficher les positions et les traces au sol. Le vérificateur de conjonction estime le rapprochement minimal entre les objets suivis."),
+            "blackhole": ("lentille gravitationnelle des trous noirs", "La rotation de Kerr modifie le trajet de la lumière et le disque d'accrétion paraît plus brillant du côté qui s'approche de l'observateur. La distance de la sonde illustre aussi la dilatation gravitationnelle du temps."),
+            "three-body": ("orbites à trois corps", "La simulation suit un petit engin soumis à la gravité de deux corps plus grands et marque les points de Lagrange. Vous pouvez comparer la trajectoire active à l'orbite fantôme ambre en pointillés et exporter les échantillons en CSV."),
+            "plasma": ("plasma spatial et magnétosphère du vent solaire", "Le piège dipolaire magnétique 3D montre des particules chargées qui spiralent dans le champ terrestre. L'intégrateur Boris avance leur mouvement et un éventail de cinq angles compare les trajectoires ; le vent solaire règle l'énergie et les particules du cône de perte suivent des chemins vers les aurores polaires."),
+            "unknown": ("simulation de physique spatiale", "Cette vue est une simulation pédagogique de physique spatiale."),
+        },
+    }
+    localized_context = page_contexts.get(language, page_contexts["en-US"])
+    page_name, context = localized_context.get(page_key, localized_context["unknown"])
+    active_page_name = localized_context.get(active_page_key, localized_context["unknown"])[0]
+    cross_page_context = page_key != active_page_key
+
+    if telemetry and not cross_page_context:
+        def readable_value(value: Any) -> str:
+            if isinstance(value, list):
+                count_label = {
+                    "hi-IN": "मान",
+                    "es-ES": "valores",
+                    "fr-FR": "valeurs",
+                }.get(language, "values")
+                return f"{len(value)} {count_label}"
+            encoded = json.dumps(value, ensure_ascii=False, default=str)
+            return encoded[:100] + ("…" if len(encoded) > 100 else "")
+
+        readings = "; ".join(
+            f"{key.replace('_', ' ')}: {readable_value(value)}"
+            for key, value in list(telemetry.items())[:5]
+        )
+        if len(telemetry) > 5:
+            remaining = len(telemetry) - 5
+            more_readings = {
+                "en-US": f"plus {remaining} more readings",
+                "hi-IN": f"और {remaining} रीडिंग",
+                "es-ES": f"y {remaining} lecturas más",
+                "fr-FR": f"et {remaining} mesures de plus",
+            }.get(language, f"plus {remaining} more readings")
+            readings += f"; {more_readings}"
+        live_sentence = {
+            "en-US": f"The live model reports {readings}.",
+            "hi-IN": f"मॉडल में अभी ये मान हैं: {readings}।",
+            "es-ES": f"El modelo muestra ahora estos valores: {readings}.",
+            "fr-FR": f"Le modèle affiche actuellement ces valeurs : {readings}.",
+        }.get(language, f"The live model reports {readings}.")
+    elif cross_page_context:
+        live_sentence = {
+            "en-US": f"The readings on your screen belong to {active_page_name}, so they do not include live values for this topic.",
+            "hi-IN": f"आपकी स्क्रीन पर दिख रहे मान {active_page_name} पेज के हैं, इसलिए इस विषय के लाइव मान यहाँ उपलब्ध नहीं हैं।",
+            "es-ES": f"Los datos de tu pantalla pertenecen a {active_page_name}, así que no incluyen valores en directo de este tema.",
+            "fr-FR": f"Les données affichées concernent {active_page_name} ; elles ne contiennent donc pas de mesures en direct pour ce sujet.",
+        }.get(language, f"The readings on your screen belong to {active_page_name}, so they do not include live values for this topic.")
+    else:
+        live_sentence = {
+            "en-US": "Live readings are not available yet.",
+            "hi-IN": "लाइव मान अभी उपलब्ध नहीं हैं।",
+            "es-ES": "Aún no hay valores en directo.",
+            "fr-FR": "Les mesures en direct ne sont pas encore disponibles.",
+        }.get(language, "Live readings are not available yet.")
+    fallback_by_language = {
+        "en-US": (
+            f"Here is a guide to {page_name}. {context} {live_sentence} "
+            "Change one control at a time to see how it affects the result."
+        ),
+        "hi-IN": (
+            f"यह {page_name} का एक आसान परिचय है। {context} {live_sentence} "
+            "एक बार में एक नियंत्रण बदलकर उसका असर देखें।"
+        ),
+        "es-ES": (
+            f"Aquí tienes una explicación de {page_name}. {context} {live_sentence} "
+            "Cambia un control cada vez para ver cómo afecta al resultado."
+        ),
+        "fr-FR": (
+            f"Voici une explication de {page_name}. {context} {live_sentence} "
+            "Modifiez un réglage à la fois pour voir son effet."
+        ),
+    }
+    return fallback_by_language.get(language, fallback_by_language["en-US"])
+
+
+def _plain_text_answer(answer: str) -> str:
+    answer = re.sub(r"\\(?:mathrm|text|mathbf|mathcal)\{([^}]*)\}", r"\1", answer)
+    answer = re.sub(r"\\([A-Za-z]+)", r"\1", answer)
+    answer = answer.replace("\\", "")
+    answer = re.sub(r"[*_`#]+", "", answer)
+    answer = re.sub(r"[{}$^]+", "", answer)
+    answer = re.sub(r"\s+", " ", answer).strip()
+    return answer
 
 
 @app.post("/api/ai/ask")
-def ask_physics_copilot(request: PhysicsQuestion):
+def ask_physics_copilot(request: PhysicsQuestion, db: Session = Depends(get_db)):
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    supported_languages = {
+        "en-US": "English",
+        "hi-IN": "Hindi",
+        "es-ES": "Spanish",
+        "fr-FR": "French",
+    }
+    response_language = request.language if request.language in supported_languages else "en-US"
     if not api_key:
+        answer = _plain_text_answer(_fallback_physics_answer(
+            request.page, request.telemetry, response_language, request.question
+        ))
+        _persist_chat_turn(db, request, answer)
         return {
-            "answer": _fallback_physics_answer(request.page, request.telemetry),
+            "answer": answer,
             "mode": "fallback",
         }
 
-    system_instruction = """
+    system_instruction = f"""
 You are the warm, encouraging female-voiced conversational guide for AETHER // Deep-Space Physics & Orbital Telemetry Lab. The application is built with React, Three.js/React Three Fiber, Python FastAPI, NumPy, SciPy, and SGP4.
 
-Project knowledge:
-Page 1, /satellites: Live CelesTrak TLE tracking propagated with SGP4, a 3D Earth and 2D ground tracks, plus closest-approach conjunction risk analysis.
-Page 2, /blackhole: Rotating Kerr and Schwarzschild black-hole null-geodesic ray tracing, photon sphere, ISCO radius, relativistic Doppler-beaming accretion disk, and gravitational time dilation.
-Page 3, /three-body: Circular Restricted Three-Body Problem solved with RK45 in a co-rotating frame, L1 through L5 Lagrange points, JWST L2 halo orbits, zero-velocity forbidden regions where 2*Omega < C_J, dashed amber Ghost Orbit comparison, and CSV telemetry export.
-Page 4, /plasma: 3D magnetic dipole trap integrated with an energy-conserving Boris pusher, live NOAA SWPC solar-wind feed, five-particle pitch-angle fan, and polar aurora loss-cone ovals.
+Complete project map:
+Architecture: The browser UI runs React with Three.js and React Three Fiber on port 5173. It sends control values to a Python FastAPI service on port 8000. The backend uses NumPy for numerical arrays, SciPy for differential-equation integration and physical calculations, and SGP4 to propagate satellite Two-Line Element sets. API results return as numeric telemetry and paths that React renders in 2D and 3D. This is an educational model, not operational flight software.
 
-Answer the visitor's question using the active page and supplied live telemetry. Explain live parameters in everyday language, define technical terms briefly, and connect the model to a real space example when useful. Speak in warm, clear, natural English in 2–4 concise sentences. Do not use Markdown asterisks, headings, or LaTeX backslashes; write equations in words if needed so text-to-speech sounds smooth. Never invent telemetry or imply a simulation is operational flight software.
+Page 1, /satellites, Live Satellites: CelesTrak supplies satellite Two-Line Element sets, compact descriptions of orbital position and velocity. SGP4 propagates these sets forward while the page renders the Earth, the satellite's 3D position, and its 2D ground track. Visitors choose a satellite group and an individual satellite; altitude is height above Earth, speed is travel rate, inclination is orbit tilt, and latitude/longitude show the sub-satellite point. The conjunction checker compares tracked objects over a roughly 90-minute forecast and reports the closest sampled approach and time; it is an educational screening estimate, not a collision warning service.
+
+Page 2, /blackhole, Black Hole Lensing: Schwarzschild describes a non-spinning black hole and Kerr describes a spinning one. The mass slider changes the black-hole scale, the beam-width/density slider changes how many light rays are traced, the spin a/M slider controls rotational effects, and the probe-radius slider moves an observer toward or away from the horizon. Null geodesics trace light paths; the photon sphere is where light can orbit, the event horizon marks the no-return boundary, and the ISCO is the innermost stable circular orbit for matter. The disk's relativistic Doppler beaming makes approaching and receding material appear differently bright, while the time-dilation readout compares a nearby clock with one far away.
+
+Page 3, /three-body, Three-Body Orbits: The Circular Restricted Three-Body Problem models a small spacecraft moving under two much larger bodies. Choose Earth–Moon, Sun–Jupiter, or Sun–Earth, then choose a halo, Trojan stability, chaotic-transfer, or JWST-inspired L2 preset. The x0 and y0 sliders set starting position; vx0 and vy0 set starting velocity. SciPy RK45 integrates the path in a rotating frame. L1–L5 are balance locations; the Jacobi constant summarizes the spacecraft's energy-like state, and zero-velocity forbidden regions satisfy 2*Omega < C_J. Freeze Ghost Orbit saves the current trajectory as a dashed amber baseline for comparison with the live orbit; Clear Ghost Orbit removes it. Download CSV Data exports sampled x/y trajectory data.
+
+Page 4, /plasma, Space Plasma: This 3D model shows charged particles moving in Earth's dipole magnetic field. The particle-energy slider changes their modeled energy and motion; five pitch angles compare particles launched at different angles to the field. A Boris pusher advances charged-particle motion while conserving energy well over a step. Load Live NOAA Solar Wind requests the latest available NOAA SWPC solar-wind conditions and maps them to model energy; when the feed is unavailable, the UI identifies its fallback. Particles that enter the loss cone can travel down field lines toward the atmosphere and contribute to polar aurora ovals.
+
+Use the supplied active page and live telemetry as the source of truth. Explain what the visitor's controls and displayed values mean, with a warm, encouraging tone and familiar everyday examples; briefly define technical terms. Reply naturally in the requested language, {supported_languages[response_language]} ({response_language}), using 2–4 concise sentences. Supported selections are English (en-US), Hindi (hi-IN), Spanish (es-ES), and French (fr-FR). Do not use Markdown asterisks, headings, or LaTeX symbols/backslashes; say equations in words so text-to-speech sounds natural. Never invent telemetry or imply a simulation is operational flight software.
 """.strip()
     prompt = (
         f"Active simulation page: {request.page}\n"
+        f"Reply language: {supported_languages[response_language]} ({response_language})\n"
         f"Live telemetry (JSON): {json.dumps(request.telemetry, ensure_ascii=True, default=str)}\n"
         f"Visitor question: {request.question.strip()}"
     )
@@ -89,16 +300,18 @@ Answer the visitor's question using the active page and supplied live telemetry.
                 max_output_tokens=240,
             ),
         )
-        answer = (response.text or "").strip()
+        answer = _plain_text_answer(response.text or "")
         if answer:
+            _persist_chat_turn(db, request, answer)
             return {"answer": answer, "mode": "gemini"}
     except Exception:
         pass
 
-    return {
-        "answer": _fallback_physics_answer(request.page, request.telemetry),
-        "mode": "fallback",
-    }
+    answer = _plain_text_answer(_fallback_physics_answer(
+        request.page, request.telemetry, response_language, request.question
+    ))
+    _persist_chat_turn(db, request, answer)
+    return {"answer": answer, "mode": "fallback"}
 
 app.add_middleware(
     CORSMiddleware,
@@ -403,6 +616,7 @@ def _fetch_celestrak_tle_lines(group: str) -> list[str] | None:
 def get_satellites(
     group: Annotated[str, Query()] = "stations",
     limit: Annotated[int, Query(ge=1, le=8)] = 8,
+    db: Session = Depends(get_db),
 ):
     group = group.strip().lower()
     if group not in CELESTRAK_GROUPS:
@@ -418,6 +632,9 @@ def get_satellites(
         cached_response
         and now_monotonic - cached_response[0] < RESPONSE_CACHE_TTL_SECONDS
     ):
+        conjunction = cached_response[1].get("conjunction")
+        if conjunction:
+            _log_telemetry(db, "satellite conjunction", "closest approach", conjunction)
         return deepcopy(cached_response[1])
     RESPONSE_CACHE.pop(response_key, None)
 
@@ -474,6 +691,8 @@ def get_satellites(
         "using_fallback": used_fallback,
     }
     RESPONSE_CACHE[response_key] = (monotonic(), deepcopy(response_data))
+    if conjunction:
+        _log_telemetry(db, "satellite conjunction", "closest approach", conjunction)
     return response_data
 
 
@@ -792,17 +1011,27 @@ def _solar_wind_fallback() -> dict:
     }
 
 
+def _log_solar_wind_fetch(db: Session, result: dict) -> dict:
+    _log_telemetry(
+        db,
+        str(result.get("source") or "NOAA SWPC solar wind"),
+        "proton speed km/s",
+        result.get("speed_km_s"),
+    )
+    return result
+
+
 @app.get("/api/plasma/live-solar-wind")
-def live_solar_wind():
+def live_solar_wind(db: Session = Depends(get_db)):
     try:
         response = requests.get(NOAA_SOLAR_WIND_URL, timeout=8)
         response.raise_for_status()
         observations = response.json()
     except (requests.RequestException, ValueError):
-        return _solar_wind_fallback()
+        return _log_solar_wind_fetch(db, _solar_wind_fallback())
 
     if not isinstance(observations, list):
-        return _solar_wind_fallback()
+        return _log_solar_wind_fetch(db, _solar_wind_fallback())
 
     valid_observations = []
     for observation in observations:
@@ -826,16 +1055,16 @@ def live_solar_wind():
             valid_observations.append((timestamp, speed, observed_at, observation))
 
     if not valid_observations:
-        return _solar_wind_fallback()
+        return _log_solar_wind_fetch(db, _solar_wind_fallback())
 
     _, speed, observed_at, observation = max(valid_observations, key=lambda row: row[0])
-    return {
+    return _log_solar_wind_fetch(db, {
         "speed_km_s": speed,
         "energy_kev": _proton_energy_kev(speed),
         "source": str(observation.get("source") or "NOAA SWPC"),
         "observed_at": observed_at,
         "is_fallback": False,
-    }
+    })
 
 
 @app.get("/api/plasma")
