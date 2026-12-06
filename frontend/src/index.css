@@ -2,13 +2,12 @@
 
 :root {
   font-family: 'Space Grotesk', sans-serif;
-  font-size: clamp(18px, calc(16px + 0.45vw), 22px);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-weight: 400;
-  color: #f1f5f9;
+  color: #dbe7f5;
   background: #03060f;
   font-variant-numeric: tabular-nums;
   --space-bg: #03060f;
@@ -19,27 +18,22 @@
   --space-amber: #f59e0b;
   --space-emerald: #10b981;
   --space-indigo: #818cf8;
-  --space-muted: #cbd5e1;
+  --space-muted: #94a3b8;
   --space-mono: 'JetBrains Mono', monospace;
 }
 
 * { box-sizing: border-box; }
 
 html {
-  min-width: min(320px, 100vw);
+  min-width: 320px;
   min-height: 100%;
   background: var(--space-bg);
-  font-size: clamp(18px, calc(16px + 0.45vw), 22px);
 }
 
 body {
-  min-width: min(320px, 100vw);
+  min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  color: #f1f5f9;
-  font-size: 1rem;
-  line-height: 1.55;
-  letter-spacing: 0.012em;
   background-color: #03060f;
   background-image:
     radial-gradient(ellipse at 48% -18%, rgba(76, 29, 149, 0.2), transparent 42rem),
