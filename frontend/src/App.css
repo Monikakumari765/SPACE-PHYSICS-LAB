@@ -2164,8 +2164,8 @@ input[type="range"]::-webkit-slider-thumb {
   display: block;
   align-self: start;
   min-width: 0;
-  max-height: calc(100vh - 100px);
-  overflow: auto;
+  max-height: none;
+  overflow: visible;
   padding: 0;
   border-color: rgb(56 189 248 / 25%);
   scrollbar-color: rgb(56 189 248 / 35%) transparent;
@@ -2922,7 +2922,7 @@ input[type='range']:focus-visible {
   max-width: none;
   grid-template-columns: minmax(210px, 16vw) minmax(60vw, 1fr) minmax(210px, 16vw);
   gap: 16px;
-  padding: 16px;
+  padding: 16px 16px calc(88px + env(safe-area-inset-bottom));
 }
 
 .satellite-page .telemetry-panel,

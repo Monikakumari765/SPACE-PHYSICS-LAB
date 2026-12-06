@@ -233,6 +233,16 @@ function AICoPilot({ page, telemetry }) {
   }, [messages, loading, open]);
 
   useEffect(() => {
+    const closeCopilotForPhysicsDetails = () => {
+      setOpen(false);
+      recognitionRef.current?.stop();
+      try { window.sessionStorage.setItem(AI_DRAWER_OPEN_KEY, "false"); } catch {}
+    };
+    window.addEventListener("aether-reveal-physics-details", closeCopilotForPhysicsDetails);
+    return () => window.removeEventListener("aether-reveal-physics-details", closeCopilotForPhysicsDetails);
+  }, []);
+
+  useEffect(() => {
     if (!historyLoaded || historyHydratedRef.current) return;
     historyHydratedRef.current = true;
     const savedMessages = chatHistory.map((message) => ({ role: message.role, text: message.content }));
@@ -566,6 +576,10 @@ function AICoPilot({ page, telemetry }) {
 function PhysicsTabs({ telemetry, equations, solver, constants }) {
   const [activeTab, setActiveTab] = useState("telemetry");
   const [activeSection, setActiveSection] = useState("equations");
+  const revealPhysicsDetails = () => {
+    setActiveTab("physics");
+    window.dispatchEvent(new Event("aether-reveal-physics-details"));
+  };
   const physicsSections = [
     { id: "equations", label: "Governing Equations", content: equations },
     { id: "solver", label: "Numerical Solver", content: solver },
@@ -600,7 +614,7 @@ function PhysicsTabs({ telemetry, equations, solver, constants }) {
           role="tab"
           aria-selected={activeTab === "physics"}
           aria-controls="physics-primary-panel"
-          onClick={() => setActiveTab("physics")}
+          onClick={revealPhysicsDetails}
         >
           📐 Physics &amp; Equations
         </button>
@@ -633,7 +647,10 @@ function PhysicsTabs({ telemetry, equations, solver, constants }) {
                   role="tab"
                   aria-selected={activeSection === section.id}
                   aria-controls="physics-subpanel"
-                  onClick={() => setActiveSection(section.id)}
+                  onClick={() => {
+                    setActiveSection(section.id);
+                    window.dispatchEvent(new Event("aether-reveal-physics-details"));
+                  }}
                 >
                   {section.label}
                 </button>
