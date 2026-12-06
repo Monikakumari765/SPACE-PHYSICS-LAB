@@ -38,6 +38,15 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
+@app.get("/", include_in_schema=False)
+def service_status():
+    return {
+        "service": "AETHER API",
+        "status": "online",
+        "health": "/api/health",
+    }
+
+
 class PhysicsQuestion(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     page: str = Field(min_length=1, max_length=120)
@@ -313,9 +322,22 @@ Use the supplied active page and live telemetry as the source of truth. Explain 
     _persist_chat_turn(db, request, answer)
     return {"answer": answer, "mode": "fallback"}
 
+frontend_origins = [
+    "http://localhost:5173",
+    "https://vercel.app",
+    "https://frontend-f4jj.vercel.app",
+    "https://frontend-f4jj-vsue5peqp-monika-kumari-s-projects1.vercel.app",
+]
+configured_frontend_origins = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("FRONTEND_ORIGINS", "").split(",")
+    if origin.strip()
+]
+allowed_frontend_origins = list(dict.fromkeys(frontend_origins + configured_frontend_origins))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=allowed_frontend_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

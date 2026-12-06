@@ -144,7 +144,7 @@ currently use SGP4 TEME output and an explicit Earth-fixed/WGS84 conversion in
 ```text
 Browser: React + Vite (localhost:5173)
   ├─ 3D and SVG simulation views
-  └─ Axios requests to FastAPI (localhost:8000)
+  └─ Axios requests to FastAPI (`VITE_API_URL`)
        ├─ SGP4 propagation       ← CelesTrak TLEs
        ├─ Kerr geodesics         ← SciPy integration
        ├─ CR3BP trajectories     ← SciPy integration
@@ -152,8 +152,9 @@ Browser: React + Vite (localhost:5173)
        └─ Solar-wind energy      ← NOAA SWPC
 ```
 
-The frontend uses the fixed API base URL `http://localhost:8000/api`. FastAPI
-allows the Vite origin `http://localhost:5173` through CORS.
+The frontend reads its API base URL from `VITE_API_URL` (defaulting to
+`http://localhost:8000/api` for local development). FastAPI allows the local
+Vite origin and the deployed Vercel frontend origins through CORS.
 
 ## Local installation and run
 
@@ -214,6 +215,35 @@ npm run build
 If the UI reports that FastAPI is unreachable, confirm both servers are
 running, FastAPI is on port `8000`, and Vite is on port `5173`. If Vite uses a
 different port, update the allowed CORS origin in `backend/main.py`.
+
+## Deploy to Vercel
+
+Deploy the frontend and backend as separate Vercel projects:
+
+1. Set the frontend project's **Root Directory** to `frontend`. Use
+   `npm run build` and the `dist` output directory.
+2. Set the backend project's **Root Directory** to `backend`. Vercel detects
+   the FastAPI app exported as `app` from `main.py`.
+3. Add these environment variables in the matching Vercel projects:
+
+   | Project | Variable | Value |
+   | --- | --- | --- |
+   | Frontend | `VITE_API_URL` | `https://<backend-domain>/api` |
+   | Backend | `FRONTEND_ORIGINS` | `https://<frontend-domain>` |
+   | Backend | `DATABASE_URL` | Connection URL for a managed PostgreSQL database |
+
+   `FRONTEND_ORIGINS` accepts a comma-separated list if production and preview
+   frontend domains both need access. Keep the database URL in Vercel's
+   environment settings; do not commit it to the repository.
+4. Redeploy both projects after changing environment variables.
+
+The backend root URL returns a small service status response. Verify the API
+and database at `https://<backend-domain>/api/health`; it should return HTTP
+200 with `"database": "connected"`. Vercel Functions cannot use the local
+SQLite file for durable storage, so configure `DATABASE_URL` before using
+chat-history persistence. If a route returns
+`FUNCTION_INVOCATION_FAILED`, inspect the backend project's **Runtime Logs**
+for the startup or database exception.
 
 ## API reference
 

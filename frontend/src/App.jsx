@@ -7,7 +7,8 @@ import { createPortal } from "react-dom";
 import { CircleHelp, Languages, Mic, Pause, Play, Square, Trash2, Volume2, VolumeX } from "lucide-react";
 import "./App.css";
 
-const API = "http://localhost:8000/api";
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+const API = API_BASE_URL.replace(/\/+$/, "");
 const API_HEALTH_URL = `${API}/health`;
 const PLASMA_PARTICLE_COLORS = ["#a855f7", "#38bdf8", "#a855f7", "#38bdf8", "#a855f7"];
 let speechRequestId = 0;
@@ -98,7 +99,7 @@ function stopSpeaking() {
 
 function getApiErrorMessage(context, error) {
   if (axios.isAxiosError(error) && !error.response) {
-    return `Can't reach the FastAPI server at ${API}. Check that it is running on port 8000 and allows requests from http://localhost:5173.`;
+    return `Can't reach the FastAPI server at ${API}. Check that the API URL is reachable and its CORS settings allow this frontend.`;
   }
 
   const detail = error?.response?.data?.detail;
