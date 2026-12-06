@@ -21,6 +21,12 @@ if not DATABASE_URL:
         if os.getenv("VERCEL")
         else "sqlite:///./space_physics.db"
     )
+elif (
+    os.getenv("VERCEL")
+    and DATABASE_URL.startswith("sqlite:")
+    and not DATABASE_URL.startswith("sqlite:////tmp/")
+):
+    DATABASE_URL = "sqlite:////tmp/aether.db"
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = "postgresql://" + DATABASE_URL.removeprefix("postgres://")
 engine_options = {"pool_pre_ping": True}
