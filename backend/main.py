@@ -20,7 +20,6 @@ from pydantic import BaseModel, Field
 from scipy.integrate import solve_ivp
 from scipy.optimize import brentq
 from sgp4.api import Satrec, jday
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -35,7 +34,7 @@ load_dotenv(Path(__file__).resolve().parent / ".env")
 async def lifespan(_app: FastAPI):
     try:
         Base.metadata.create_all(bind=engine)
-    except SQLAlchemyError:
+    except Exception:
         logging.getLogger(__name__).exception(
             "Database initialization failed; starting API with database-backed routes unavailable."
         )
@@ -64,11 +63,15 @@ class PhysicsQuestion(BaseModel):
 def _persist_chat_turn(
     db: Session, request: PhysicsQuestion, answer: str
 ) -> None:
-    db.add_all([
-        ChatMessage(page=request.page, role="user", content=request.question.strip(), language=request.language),
-        ChatMessage(page=request.page, role="assistant", content=answer, language=request.language),
-    ])
-    db.commit()
+    try:
+        db.add_all([
+            ChatMessage(page=request.page, role="user", content=request.question.strip(), language=request.language),
+            ChatMessage(page=request.page, role="assistant", content=answer, language=request.language),
+        ])
+        db.commit()
+    except Exception as error:
+        db.rollback()
+        logging.getLogger(__name__).warning("Unable to persist AI chat turn: %s", error)
 
 
 def _log_telemetry(db: Session, source: str, label: str, value: Any) -> None:
@@ -88,16 +91,24 @@ def _log_telemetry(db: Session, source: str, label: str, value: Any) -> None:
 def health_check(db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))
+        database_status = "connected"
     except Exception as error:
-        raise HTTPException(status_code=503, detail="Database connection failed") from error
-    return {"status": "online", "database": "connected", "dialect": engine.dialect.name}
+        db.rollback()
+        logging.getLogger(__name__).warning("Database health check failed: %s", error)
+        database_status = "unavailable"
+    return {"status": "online", "database": database_status, "dialect": engine.dialect.name}
 
 
 @app.get("/api/ai/history")
 def get_chat_history(db: Session = Depends(get_db)):
-    messages = db.query(ChatMessage).order_by(
-        ChatMessage.created_at.desc(), ChatMessage.id.desc()
-    ).limit(30).all()
+    try:
+        messages = db.query(ChatMessage).order_by(
+            ChatMessage.created_at.desc(), ChatMessage.id.desc()
+        ).limit(30).all()
+    except Exception as error:
+        db.rollback()
+        logging.getLogger(__name__).warning("Unable to load AI chat history: %s", error)
+        return {"messages": []}
     messages.reverse()
     return {"messages": [{
         "id": message.id,
@@ -111,9 +122,14 @@ def get_chat_history(db: Session = Depends(get_db)):
 
 @app.delete("/api/ai/history")
 def clear_chat_history(db: Session = Depends(get_db)):
-    deleted = db.query(ChatMessage).delete(synchronize_session=False)
-    db.commit()
-    return {"deleted": deleted}
+    try:
+        deleted = db.query(ChatMessage).delete(synchronize_session=False)
+        db.commit()
+        return {"deleted": deleted}
+    except Exception as error:
+        db.rollback()
+        logging.getLogger(__name__).warning("Unable to clear AI chat history: %s", error)
+        return {"deleted": 0, "database": "unavailable"}
 
 
 def _fallback_physics_answer(
@@ -332,8 +348,8 @@ Use the supplied active page and live telemetry as the source of truth. Explain 
 frontend_origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "https://vercel.app",
     "https://frontend-f4jj.vercel.app",
+    "https://frontend-f4jj-git-main-monika-kumari-s-projects1.vercel.app",
     "https://frontend-f4jj-vsue5peqp-monika-kumari-s-projects1.vercel.app",
 ]
 
@@ -349,6 +365,7 @@ allowed_frontend_origins = list(dict.fromkeys(frontend_origins + configured_fron
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_frontend_origins,
+    allow_origin_regex=r"https://frontend-f4jj.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

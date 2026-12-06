@@ -1,4 +1,5 @@
 import os
+import logging
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -35,8 +36,25 @@ if DATABASE_URL.startswith("sqlite"):
 else:
     # Keep a modest reusable pool for PostgreSQL and other server databases.
     engine_options.update(pool_size=5, max_overflow=10)
+    engine_options["connect_args"] = {"connect_timeout": 5}
 
-engine = create_engine(DATABASE_URL, **engine_options)
+try:
+    engine = create_engine(DATABASE_URL, **engine_options)
+except Exception as error:
+    # A malformed/unavailable provider URL must not prevent the API module loading.
+    logging.getLogger(__name__).exception(
+        "Unable to configure DATABASE_URL; falling back to local SQLite: %s", error
+    )
+    DATABASE_URL = (
+        "sqlite:////tmp/aether.db"
+        if os.getenv("VERCEL")
+        else "sqlite:///./space_physics.db"
+    )
+    engine = create_engine(
+        DATABASE_URL,
+        connect_args={"check_same_thread": False},
+        pool_pre_ping=True,
+    )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
