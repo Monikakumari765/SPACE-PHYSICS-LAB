@@ -333,9 +333,10 @@ frontend_origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "https://vercel.app",
-    "https://vercel.app",
-    "https://vercel.app",
+    "https://frontend-f4jj.vercel.app",
+    "https://frontend-f4jj-vsue5peqp-monika-kumari-s-projects1.vercel.app",
 ]
+
 
 
 configured_frontend_origins = [
