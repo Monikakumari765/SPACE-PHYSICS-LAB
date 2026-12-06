@@ -245,6 +245,8 @@ Deploy the frontend and backend as separate Vercel projects:
    environment settings; do not commit it to the repository.
 4. Redeploy both projects after changing environment variables.
 
+When Vercel Postgres is connected, the backend uses `POSTGRES_URL_NON_POOLING`
+or `POSTGRES_URL` if `DATABASE_URL` is not set.
 The backend root URL returns a small service status response. Verify the API
 and database at `https://<backend-domain>/api/health`; it should return HTTP
 200 with `"database": "connected"`. Vercel Functions cannot use the local

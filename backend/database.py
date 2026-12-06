@@ -10,9 +10,12 @@ BACKEND_DIR = Path(__file__).resolve().parent
 load_dotenv(BACKEND_DIR.parent / ".env")
 load_dotenv(BACKEND_DIR / ".env")
 
-DATABASE_URL = (os.getenv("DATABASE_URL") or "sqlite:///./space_physics.db").strip()
-if not DATABASE_URL:
-    DATABASE_URL = "sqlite:///./space_physics.db"
+DATABASE_URL = (
+    os.getenv("DATABASE_URL", "").strip()
+    or os.getenv("POSTGRES_URL_NON_POOLING", "").strip()
+    or os.getenv("POSTGRES_URL", "").strip()
+    or "sqlite:///./space_physics.db"
+)
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = "postgresql://" + DATABASE_URL.removeprefix("postgres://")
 engine_options = {"pool_pre_ping": True}
